@@ -1,23 +1,11 @@
+import { fetchApods } from '@/modules/nasa/services/apodFeed'
 import { supabaseAdmin } from '@/lib/supabase'
 import { NextResponse } from 'next/server'
 
 async function syncAPOD() {
-  const NASA_KEY = process.env.NASA_API_KEY
-  if (!NASA_KEY) {
-    return NextResponse.json({ error: 'NASA_API_KEY not set' }, { status: 500 })
-  }
-
   try {
-    const res = await fetch(
-      `https://api.nasa.gov/planetary/apod?api_key=${NASA_KEY}`,
-      { cache: 'no-store' }
-    )
-
-    if (!res.ok) {
-      throw new Error(`NASA API error: ${res.status}`)
-    }
-
-    const apod = await res.json()
+    const [apod] = await fetchApods(undefined, true)
+    if (!apod) throw new Error('No APOD available')
 
     const db = supabaseAdmin()
     const { error } = await db

@@ -7,17 +7,18 @@ interface Props {
 
 export function APODSection({ apod }: Props) {
 
-  // No cache yet — show placeholder
+  // The NASA feed can be temporarily unavailable.
   if (!apod) {
     return (
       <div style={{ background: 'var(--black)', minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center', padding: '48px' }}>
           <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔭</div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.25em', textTransform: 'uppercase', color: 'rgba(var(--ink),0.55)' }}>
-            APOD not synced yet
+            Astronomy Picture of the Day
           </span>
           <p style={{ color: 'rgba(var(--ink),0.55)', marginTop: '12px', fontSize: '14px', fontFamily: 'var(--font-sans)' }}>
-            Trigger a sync by calling the API endpoint.
+            The picture is temporarily unavailable.{' '}
+            <a className="body-link" href="https://science.nasa.gov/apod/">Visit NASA’s APOD page</a>
           </p>
         </div>
       </div>
@@ -73,7 +74,10 @@ export function APODSection({ apod }: Props) {
               style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
             />
           </div>
-        ) : (
+        ) : apod.playback === 'file' ? (
+          <video controls playsInline preload="metadata" src={apod.url} aria-label={apod.title}
+            style={{ width: '100%', maxHeight: '70vh', marginBottom: '36px' }} />
+        ) : apod.playback === 'embed' ? (
           <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: '16px', overflow: 'hidden', marginBottom: '36px', background: 'var(--panel)' }}>
             <iframe
               src={apod.url}
@@ -82,7 +86,13 @@ export function APODSection({ apod }: Props) {
               allowFullScreen
             />
           </div>
-        )}
+        ) : null}
+
+        <p style={{ marginBottom: '20px' }}>
+          <a className="body-link" href={apod.sourceUrl} target="_blank" rel="noopener noreferrer">
+            {apod.mediaType === 'video' ? 'Watch on NASA' : 'View on NASA'} ↗
+          </a>
+        </p>
 
         {/* Title */}
         <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: 'clamp(22px,3vw,34px)', fontWeight: 400, color: 'var(--white)', lineHeight: 1.2, margin: '0 0 20px', letterSpacing: '-0.01em' }}>

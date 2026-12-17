@@ -38,7 +38,7 @@ It is a serious, independent space intelligence platform that treats its audienc
 | Styling | Inline React style props (no Tailwind in components) |
 | Math rendering | KaTeX |
 | Fonts | Crimson Pro · DM Mono · Outfit |
-| Live APIs | NASA Open API · JPL Horizons · Launch Library 2 · WhereTheISS |
+| Live APIs | NASA Science APOD · JPL Horizons · Launch Library 2 · WhereTheISS |
 
 ---
 
@@ -106,7 +106,6 @@ styles/               # globals.css only
 
 - Node.js 18+
 - A [Supabase](https://supabase.com) project
-- A [NASA API key](https://api.nasa.gov) (free)
 - A [Vercel](https://vercel.com) account (for deployment)
 
 ### Environment Variables
@@ -117,7 +116,6 @@ Create a `.env.local` file in the root:
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
-NASA_API_KEY=your_nasa_api_key
 ADMIN_PASSWORD=your_chosen_admin_password
 CRON_SECRET=your_cron_secret
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
@@ -158,7 +156,7 @@ All live data comes from official primary sources:
 
 | Source | Used For |
 |---|---|
-| [NASA Open APIs](https://api.nasa.gov) | APOD, Mars Rover, NEO data |
+| [NASA Science APOD Basic](https://science.nasa.gov/wp-json/wp/v2/apod-basic) | Astronomy Picture of the Day and archive (no API key required) |
 | [NASA JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | Deep space probe telemetry |
 | [Launch Library 2](https://thespacedevs.com/llapi) | Launch schedules and status |
 | [WhereTheISS](https://wheretheiss.at) | Real-time ISS position |

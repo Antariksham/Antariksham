@@ -6,7 +6,7 @@
  * entries across midnight for some readers and break SSR/hydration parity.
  *
  * Pure and DOM-free (unit-tested with node:test); the fetching lives in
- * `app/api/apod`.
+ * `apodFeed.ts`.
  */
 
 import type { GalleryImage } from '@/modules/gallery/services/nasaImages'
@@ -29,8 +29,6 @@ export interface ApodWindow {
   start: string
   /**
    * Inclusive ISO end date, or null to mean "through the latest available".
-   * Requesting a future end_date makes the API 400, so the newest window
-   * deliberately leaves it open.
    */
   end: string | null
 }
@@ -38,7 +36,7 @@ export interface ApodWindow {
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export const isIsoDate = (s: unknown): s is string =>
-  typeof s === 'string' && ISO_RE.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
+  typeof s === 'string' && ISO_RE.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s)
 
 /** Shift an ISO date by whole days (UTC), returning an ISO date. */
 export function shiftIso(iso: string, days: number): string {
@@ -114,7 +112,7 @@ export function cleanCredit(raw: unknown): string {
 /**
  * Map an APOD API payload (a single object or a date-range array) into the
  * gallery's image shape, newest first. Defensive: entries without a usable
- * still are skipped rather than throwing, so one odd day can't blank a page.
+ * still need a video permalink to keep the day accessible.
  */
 export function slimApodResponse(json: unknown): ApodItem[] {
   const rows: any[] = Array.isArray(json) ? json : json && typeof json === 'object' ? [json] : []
@@ -122,26 +120,26 @@ export function slimApodResponse(json: unknown): ApodItem[] {
 
   for (const r of rows) {
     if (!r || !isIsoDate(r.date)) continue
-    // Videos have no `url` image; `thumbs=true` supplies `thumbnail_url`.
-    const thumb: unknown = r.media_type === 'video' ? r.thumbnail_url || r.url : r.url
-    if (typeof thumb !== 'string' || !/^https?:\/\//.test(thumb)) continue
-
+    const thumb = r.media_type === 'video' ? r.thumbnail_url : r.url
+    const still = typeof thumb === 'string' && /^https?:\/\//.test(thumb)
+    // Some APOD Basic video days have a player but no poster.
+    if (!still && !(r.media_type === 'video' && r.permalink)) continue
     items.push({
       id:          r.date,
       title:       typeof r.title === 'string' && r.title ? r.title : r.date,
-      thumb:       thumb.replace(/^http:\/\//, 'https://'),
+      thumb:       still ? thumb.replace(/^http:\/\//, 'https://') : '',
       date:        r.date,
       center:      'APOD',
       credit:      cleanCredit(r.copyright),
       description: typeof r.explanation === 'string' ? r.explanation : '',
       mediaType:   typeof r.media_type === 'string' ? r.media_type : 'image',
       hdurl:       typeof r.hdurl === 'string' ? r.hdurl : null,
-      sourceUrl:   apodPageUrl(r.date),
-      sourceLabel: 'View on apod.nasa.gov',
+      sourceUrl:   r.permalink || apodPageUrl(r.date),
+      sourceLabel: r.media_type === 'video' ? 'Watch on NASA' : 'View on NASA',
     })
   }
 
-  // The API returns oldest → newest; the archive reads newest → oldest.
+  // Always display newest first regardless of upstream order.
   return items.sort((a, b) => b.date.localeCompare(a.date))
 }
 

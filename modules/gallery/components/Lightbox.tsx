@@ -55,7 +55,7 @@ export function Lightbox({ images, index, onClose, onMove }: Props) {
 
       <figure className="gallery-lb-figure" onClick={e => e.stopPropagation()}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={img.thumb} alt={img.title} className="gallery-lb-img" />
+        {img.thumb && <img src={img.thumb} alt={img.title} className="gallery-lb-img" />}
         <figcaption className="gallery-lb-caption">
           <p className="gallery-lb-title">{img.title}</p>
           <p className="gallery-lb-meta">

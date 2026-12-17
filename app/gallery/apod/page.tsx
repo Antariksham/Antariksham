@@ -21,8 +21,6 @@ export const metadata: Metadata = buildPageMetadata({
 })
 
 export default async function ApodArchivePage() {
-  // Open-ended newest window: NASA 400s on an end_date past its latest entry
-  // (its "today" follows US Eastern), so we let it decide where the archive ends.
   const todayIso = new Date().toISOString().slice(0, 10)
   const items = await getApodWindow(latestWindow(todayIso))
   const latestDate = items[0]?.date ?? todayIso
@@ -38,7 +36,7 @@ export default async function ApodArchivePage() {
       publisher: { '@type': 'Organization', name: siteConfig.name, url: siteConfig.url },
       // Only the server-rendered page is described, so the markup always
       // matches what a crawler actually sees.
-      image: items.slice(0, 12).map(i => ({
+      image: items.filter(item => item.thumb).slice(0, 12).map(i => ({
         '@type': 'ImageObject',
         contentUrl: i.thumb,
         name: i.title,
@@ -61,7 +59,7 @@ export default async function ApodArchivePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <div style={{ paddingTop: 'var(--nav-height)' }}>
 

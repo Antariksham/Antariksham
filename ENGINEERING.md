@@ -1528,29 +1528,30 @@ env vars are absent — unrelated to app code).
     non-overlapping 24-day pages clamped to the **1995-06-16 epoch** (after
     which "Load earlier" reports the beginning rather than paging into the
     void).
-  - **The open-end rule**: NASA 400s on any `end_date` past its most recent
-    entry (its "today" follows US Eastern, which can lag UTC), so the newest
-    window deliberately sends **no** `end_date` and lets the API decide where
-    the archive ends. Verified against the live API. Backward pages always
-    have two past bounds, so they send both.
+  - **NASA Science APOD Basic** powers the daily page, sync, SSR and archive
+    proxy through `modules/nasa/services/apodFeed.ts`. The public feed needs
+    no API key. Its `url` links to the article and `hdurl` supplies the image.
+    Extract plain text and supported player URLs server-side. Never render
+    `basic_html` directly. See the [feed guide](https://api.nasa.gov/assets/files/apod/APOD-APIs-and-RSS-info.pdf).
+  - **Date filters** use inclusive YYMMDD `date_from` and `date_to` values.
+    Split windows at 25 days to respect NASA's limit and leave the newest
+    window open through the latest published entry.
   - **`/api/apod` proxy**: validates the ISO range (rejects junk, pre-epoch,
     inverted, and >60-day spans — all four verified), caches past windows for
     24 h and the open "latest" window for 1 h (entries are immutable once
-    published), 8 s timeout, `NASA_API_KEY` stays server-side.
+    published), with an 8 s timeout.
   - **SSR-first**: the route server-renders the newest 24 entries via
     `getApodWindow`, so the archive ships **indexable content** (plus
     ImageGallery JSON-LD describing exactly those server-rendered items) and
-    the client only pages backwards from there. No key / outage → a friendly
+    the client only pages backwards from there. An outage yields a friendly
     unavailable state, never a 500.
   - **UI**: masonry grid reusing the gallery's classes, per-tile date chip and
-    ▶ Video badge (video days have no still — `thumbs=true` supplies
-    `thumbnail_url`), **jump-to-date** picker bounded to the epoch…latest,
+    ▶ Video badge (a title card when no poster is supplied), **jump-to-date** picker bounded to the epoch…latest,
     Latest reset, `?date=YYYY-MM-DD` deep link (post-mount `location.search`
     read, so the route stays statically renderable), and the shared
     **Lightbox** showing the full astronomer's explanation.
     `GalleryImage` gained optional `sourceUrl`/`sourceLabel` so one lightbox
-    serves both sources — APOD entries link to their `apod.nasa.gov/apod/apYYMMDD.html`
-    permalink instead of images.nasa.gov. NASA's `copyright` field arrives
+    serves both sources. APOD entries link to their NASA Science article. NASA's `copyright` field arrives
     with embedded newlines, so it is collapsed to one line.
   - 14 new zero-dep `node:test` cases (**62 total**) covering leap-year/
     year-boundary date shifts, window contiguity, epoch clamping, permalink
@@ -2060,7 +2061,7 @@ That is the arrangement `siteConfig.url` assumes, so every canonical, `og:url`,
 > that some link-preview scrapers handle poorly.
 
 Environment variables live in the Vercel project settings — Supabase URL and
-keys, `NASA_API_KEY`, optional Cloudinary. Absent Supabase env vars, `next build`
+keys, optional Cloudinary. Absent Supabase env vars, `next build`
 compiles but fails at page-data collection with `supabaseUrl is required`; that
 is expected locally and not an app bug.
 
@@ -2200,9 +2201,8 @@ the `/admin/tags` screen):**
   assets via the library's `/asset/{id}` manifest, and per-day APOD permalink
   routes (`/gallery/apod/[date]`) if individual days should rank on their own.
   Note: the community-maintained NASA Mars Rover Photos API is retired — do
-  not build against it. APOD needs `NASA_API_KEY` set in the environment
-  (already used by `/live/apod`); without it the archive degrades to a
-  friendly unavailable state.
+  not build against it. For APOD, monitor NASA Science feed changes, especially
+  video providers and entries with missing posters.
 
 **Admin auth follow-ups:**
 - Team-management UI (`/admin/team`) to invite/deactivate members and set roles
