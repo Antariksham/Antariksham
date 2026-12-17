@@ -1,40 +1,11 @@
-# Database migrations
+# Historical database migrations
 
-SQL migrations for the Antariksham Supabase database. Each file changes the
-schema; run them **in filename order** (they are timestamp-prefixed:
-`YYYYMMDDHHMMSS_description.sql`).
+These files document earlier changes to the Antariksham Supabase database.
+Some were applied manually and the original schema predates this directory.
+Do not replay the directory against an existing project or edit these files.
 
-The app connects to Supabase via the environment variables in
-`lib/supabase.ts` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-`SUPABASE_SERVICE_ROLE_KEY`). These migrations target that same project.
-
----
-
-## How to run a migration
-
-Pick whichever you prefer — both apply the same SQL.
-
-### Option A — Supabase dashboard (no tooling, quickest)
-
-1. Open your project at <https://supabase.com/dashboard>.
-2. Left sidebar → **SQL Editor** → **New query**.
-3. Paste the contents of the migration `.sql` file.
-4. Click **Run**.
-
-### Option B — Supabase CLI
-
-```bash
-# one-time: link the local repo to your project
-supabase link --project-ref <your-project-ref>
-
-# apply every migration in supabase/migrations in order
-supabase db push
-```
-
-All migrations here are written to be **idempotent** (`add column if not
-exists`, etc.), so re-running one is harmless.
-
----
+For new changes use [the GitHub deployment workflow](../../docs/database-deploy.md)
+and append files under `supabase/changes/`. It never executes the SQL below.
 
 ## Migrations
 

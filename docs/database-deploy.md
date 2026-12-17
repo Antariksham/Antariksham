@@ -1,0 +1,115 @@
+# Deploying database changes
+
+The **Supabase migrations** workflow validates pull requests without production
+credentials. Merging a new file under `supabase/changes/` into `main` triggers
+deployment. This setup ships with no pending SQL. Existing files under
+`supabase/migrations/` are historical references. The original database predates
+them and some scripts were applied manually. Do not replay them with
+`supabase db push` or enable a second deployment integration.
+
+## One-time setup for the project owner
+
+1. Verify a recent, restorable Supabase backup (including schema and data) and
+   review the project against the [historical migrations](../supabase/migrations/README.md).
+   A fingerprint records the current state. It cannot prove that previous manual
+   SQL ran correctly. Check for custom DDL event triggers with external side effects.
+2. Review and merge the automation PR. Protect `main` in GitHub Settings →
+   Rules → Rulesets. Require a PR, trusted review of migrations, deployment
+   scripts and workflows, and the **Database safety checks** status. Block
+   force pushes and direct changes. Anyone who can change a workflow on main
+   can potentially use the database password.
+3. In GitHub Settings → Environments create **supabase-production**. Under
+   deployment branches and tags select **Selected branches and tags**, allow
+   only the **branch** `main` and no tags. For automatic deployment after merge,
+   leave environment approvals off. Add a required reviewer here if you prefer
+   a second approval before the job connects.
+4. Open the intended Supabase project → Connect → **Session pooler** (port
+   5432). The username is `postgres.<project-ref>`. In the GitHub environment
+   above set these values. Keep credentials out of PRs, logs and chat.
+
+   | GitHub field | Name | Value |
+   | --- | --- | --- |
+   | Environment secret | `SUPABASE_DB_PASSWORD` | Raw project database password for postgres, without URL encoding |
+   | Environment variable | `SUPABASE_PROJECT_REF` | Project reference after the dot in the username |
+   | Environment variable | `SUPABASE_POOLER_HOST` | Host only, e.g. `aws-0-ap-south-1.pooler.supabase.com` |
+
+   No Supabase access token or application API keys are needed. The runner must
+   be able to reach the pooler over verified TLS. If the database has network
+   restrictions, use a trusted runner with approved egress for the production
+   job. Keep the PR tests on GitHub-hosted runners. Never open the database
+   to all IPs to fix connectivity.
+5. In GitHub Actions → **Supabase migrations** → Run workflow, select `main`
+   and **inspect**. This runs a read-only query. Confirm the project, zero pending
+   files at setup and the expected current state. Copy the 64-character
+   **Current public schema fingerprint** into the same GitHub environment as
+   variable `SUPABASE_BASELINE`. The hash and counts are visible in public
+   workflow logs. Re-run **inspect** and confirm the baseline matches.
+   No SQL needs to be pasted into Supabase.
+
+## Writing a change
+
+Append one file per statement named `YYYYMMDDHHMMSS_description.sql` under
+`supabase/changes/`. Use unique increasing UTC timestamps, unquoted lowercase
+ASCII names beginning with a letter, line comments (`--`) and a final semicolon.
+For example, each of these statements would be a separate file.
+
+```sql
+create table public.observations (id uuid primary key, description text not null);
+```
+
+```sql
+alter table public.observations add column source_url text;
+```
+
+Supported types are text, boolean, integer, bigint, uuid, jsonb, date,
+timestamptz and numeric. New tables have RLS enabled with access revoked from
+PUBLIC, anon and authenticated. New columns must be nullable with no default.
+Review existing grants, policies, REST responses and application consumers
+before adding a column, especially for sensitive data.
+
+Everything else, including function edits, data changes, policy changes, drops,
+renames and indexes, needs separate review and testing on a restored copy.
+Do not change the guard in a migration PR to bypass a rejection. Coordinate
+app releases so code still runs if the migration is delayed or blocked.
+
+## Checks and recovery
+
+- PRs verify append-only history, compile a restricted grammar into fresh DDL
+  and test on disposable PostgreSQL 17. Stand-ins for pre-Git tables are empty.
+  This job cannot verify the actual Supabase schema or application behavior.
+- After merge, the runner verifies the recorded filenames and SHA-256 checksums
+  and compares public catalog metadata with the baseline or latest recorded
+  fingerprint. It checks public relations, columns, constraints, views, indexes,
+  enum labels, routines, triggers and policies. No application rows are read.
+  Table inheritance, user triggers and detected function dependencies block
+  column additions. Conservative text matches can also block safe changes.
+- The job runs the entire pending batch inside a **rolled-back transaction on
+  the target database**, checks that existing metadata remains intact, then
+  repeats the checks and commits only if the result matches the rehearsal.
+  This takes brief locks twice (2s lock timeout, 15s statement timeout).
+  PostgreSQL advisory locking serializes cooperating jobs. Avoid concurrent
+  manual DDL. Dynamic SQL, other schemas, external trigger effects and all
+  client assumptions cannot be verified automatically.
+- History lives in `antariksham_deploy.history` in the same transaction.
+  After a timeout or lost connection, run **inspect** first. Fix transient
+  connectivity or lock issues and run **deploy** on the latest main to retry.
+  Applied files are skipped. Inspect includes all pending files in its count.
+- On drift or a rejected dependency, stop. Compare a trusted schema backup
+  to the actual definitions, review Supabase logs privately, and resolve the
+  cause before retrying. After the first deployment, updating the baseline
+  variable cannot override history. Never delete history or mark files applied
+  to clear a check. A permanently invalid merged file or an intentional
+  out-of-band change needs a reviewed recovery plan. A Git revert does not
+  undo committed SQL. Use a reviewed forward fix or restore a verified backup.
+
+## Local verification
+
+Use a **disposable** PostgreSQL 17 cluster on loopback. Tests create roles
+and temporary databases. Set `TEST_PORT` to its mapped port and `PGPASSWORD`
+if the cluster requires it. On Linux x86-64 with Python 3.12 in a virtualenv run
+
+```sh
+python -m pip install --require-hashes --only-binary=:all: -r scripts/database/requirements.txt
+python scripts/database/deploy.py check
+python scripts/database/test_deploy.py -v
+```
