@@ -1,0 +1,83 @@
+name: Supabase migrations
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: Inspect the current schema or retry pending changes on main
+        default: inspect
+        required: true
+        options: [inspect, deploy]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Database safety checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      pending: ${{ steps.diff.outputs.pending }}
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --require-hashes --only-binary=:all: -r scripts/database/requirements.txt'
+      - run: python scripts/database/deploy.py check
+      - run: python scripts/database/test_deploy.py -v
+        env:
+          PGPASSWORD: local-test-only
+          TEST_PORT: "5432"
+      - id: diff
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash scripts/database/check-history.sh "$BASE" >> "$GITHUB_OUTPUT"
+
+  production:
+    needs: validate
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && needs.validate.outputs.pending == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: supabase-production
+    concurrency:
+      group: supabase-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --require-hashes --only-binary=:all: -r scripts/database/requirements.txt'
+      - name: Check Supabase and run requested operation
+        env:
+          OPERATION: ${{ inputs.operation || 'deploy' }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_BASELINE: ${{ vars.SUPABASE_BASELINE }}
+        run: python scripts/database/deploy.py "$OPERATION"

@@ -42,6 +42,9 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+[Database deployment](docs/database-deploy.md) validates new SQL in
+`supabase/changes/` and guards deployment from main. Legacy migrations stay frozen.
+
 Every change builds (`next build` compiles; the only build error is a
 pre-existing `supabaseUrl is required` during page-data collection when Supabase
 env vars are absent — unrelated to app code).
@@ -1852,8 +1855,7 @@ the plan, and the polish items in §10.
   build is also the lint gate for the whole tree, `modules/` included. An ESLint
   **error** fails it (warnings do not), so a red Vercel build means a real
   compile, type, or lint error. GitHub Actions
-  (`.github/workflows/ci.yml`) adds only the unit suites, the one check Vercel
-  never runs. Between them, a machine that cannot build locally (tablet, phone)
+  runs the unit suites and separate database safety checks. Between them, a machine that cannot build locally (tablet, phone)
   still gets the full rule-8 gate — read the PR's ✓/✗ instead of a terminal.
 - **Locally:** `npm run lint`, `npm test`, `npm run build`. `npm run test:watch`
   re-runs the suites on save. To build without real Supabase credentials, pass
@@ -2072,6 +2074,9 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+Complete [Supabase production setup](docs/database-deploy.md) and verify the
+baseline before merging the first automatic database change.
 
 > **The prioritised queue lives in [`docs/NEXT-STEPS.md`](./docs/NEXT-STEPS.md).**
 > Start there — it says what to build next and in what order, and carries the
