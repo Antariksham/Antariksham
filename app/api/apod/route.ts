@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import {
-  APOD_EPOCH, isIsoDate, slimApodResponse,
+  APOD_EPOCH, daysBetween, isIsoDate, slimApodResponse,
 } from '@/modules/nasa/services/apodArchive'
 
-// Live proxy for NASA's APOD archive (api.nasa.gov). Per-request query →
-// never statically evaluated. NASA_API_KEY stays server-side.
+import { fetchApods, MAX_SPAN_DAYS } from '@/modules/nasa/services/apodFeed'
+
 export const dynamic = 'force-dynamic'
 export const maxDuration = 10
 
@@ -15,9 +15,6 @@ export const maxDuration = 10
 const TTL_CLOSED_MS = 24 * 60 * 60 * 1000
 const TTL_OPEN_MS   = 60 * 60 * 1000
 const CACHE_MAX_KEYS = 60
-/** Widest span a single request may ask NASA for. */
-const MAX_SPAN_DAYS = 60
-
 const cache = new Map<string, { ts: number; ttl: number; body: unknown }>()
 
 function cacheGet(key: string): unknown | null {
@@ -38,10 +35,7 @@ function cacheSet(key: string, body: unknown, ttl: number) {
 /**
  * GET /api/apod?start=YYYY-MM-DD[&end=YYYY-MM-DD]
  *
- * Returns `{ items }` newest-first. `end` is optional and should be omitted
- * for the newest page: NASA 400s on any end_date past its latest entry
- * (its "today" follows US Eastern), so an open end is the safe way to ask
- * for "everything through the most recent APOD".
+ * Returns { items } newest first. Omit end for the latest published entries.
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
@@ -58,46 +52,21 @@ export async function GET(req: Request) {
   if (end !== null && (!isIsoDate(end) || end < start)) {
     return NextResponse.json({ error: 'end must be an ISO date not before start' }, { status: 400 })
   }
-  if (end !== null) {
-    const span = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000
-    if (span > MAX_SPAN_DAYS) {
-      return NextResponse.json({ error: `range may not exceed ${MAX_SPAN_DAYS} days` }, { status: 400 })
-    }
+  const through = end ?? new Date().toISOString().slice(0, 10)
+  if (daysBetween(start, through) > MAX_SPAN_DAYS) {
+    return NextResponse.json({ error: `range may not exceed ${MAX_SPAN_DAYS} days` }, { status: 400 })
   }
 
   const key = `${start}|${end ?? ''}`
   const cached = cacheGet(key)
   if (cached) return NextResponse.json(cached)
 
-  const apiKey = process.env.NASA_API_KEY
-  if (!apiKey) {
-    console.error('APOD archive: NASA_API_KEY not set')
-    return NextResponse.json({ error: 'APOD archive is not configured' }, { status: 503 })
-  }
-
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), 8000)
   try {
-    const upstream = new URL('https://api.nasa.gov/planetary/apod')
-    upstream.searchParams.set('api_key', apiKey)
-    upstream.searchParams.set('start_date', start)
-    if (end) upstream.searchParams.set('end_date', end)
-    // Supplies `thumbnail_url` for video entries, which have no still image.
-    upstream.searchParams.set('thumbs', 'true')
-
-    const res = await fetch(upstream, { cache: 'no-store', signal: ctrl.signal })
-    if (!res.ok) throw new Error(`apod -> ${res.status}`)
-
-    const body = { items: slimApodResponse(await res.json()) }
+    const body = { items: slimApodResponse(await fetchApods({ start, end }, true)) }
     cacheSet(key, body, end === null ? TTL_OPEN_MS : TTL_CLOSED_MS)
     return NextResponse.json(body)
-  } catch (err: any) {
+  } catch (err) {
     console.error('APOD archive error:', err)
-    return NextResponse.json(
-      { error: err?.message || 'APOD archive unavailable' },
-      { status: 503 },
-    )
-  } finally {
-    clearTimeout(timer)
+    return NextResponse.json({ error: 'APOD archive unavailable' }, { status: 503 })
   }
 }

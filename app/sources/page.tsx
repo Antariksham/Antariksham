@@ -1,3 +1,4 @@
+import { apiConfig } from '@/config/api'
 import type { Metadata } from 'next'
 import { buildPageMetadata } from '@/modules/seo/pageMetadata'
 import Link from 'next/link'
@@ -67,7 +68,7 @@ const SOURCES: { category: string; items: SourceEntry[] }[] = [
   {
     category: 'Live Data APIs',
     items: [
-      { name: 'NASA Open APIs',         url: 'https://api.nasa.gov',                  description: 'Powers our NASA Astronomy Picture of the Day (APOD), Near-Earth Object data, and Mars Rover imagery.', type: 'api' },
+      { name: 'NASA Science APOD',     url: apiConfig.nasa.apod, description: 'Provides the Astronomy Picture of the Day, the archive and astronomers’ explanations.', type: 'api' },
       { name: 'NASA JPL Horizons',      url: 'https://ssd.jpl.nasa.gov/horizons/',    description: 'Provides real-time ephemeris data for our Deep Space Tracker — Voyager 1, Voyager 2, Parker Solar Probe, Europa Clipper, and Lucy.', type: 'api' },
       { name: 'Launch Library 2',       url: 'https://thespacedevs.com/llapi',        description: 'Powers our Launch Tracker with upcoming and recent launch data across all agencies and providers.', type: 'api' },
       { name: 'Where the ISS At?',      url: 'https://wheretheiss.at',               description: 'Provides real-time ISS position coordinates for our ISS Tracker, updated every 5 seconds.', type: 'api' },

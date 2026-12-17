@@ -13,6 +13,8 @@ export interface NASAApod {
   mediaType:     string
   copyright:     string | null
   serviceVersion:string
+  playback:      'image' | 'file' | 'embed' | 'link'
+  sourceUrl:     string
 }
 
 export interface ISSPosition {

@@ -46,8 +46,7 @@ test('clampIso: bounded by the APOD epoch and the latest entry', () => {
 
 test('latestWindow: spans PAGE_DAYS and leaves the end open', () => {
   const w = latestWindow('2026-07-29')
-  // An explicit future end_date makes the API 400 — the newest window must
-  // never send one.
+  // Let NASA decide the latest available post.
   assert.equal(w.end, null)
   assert.equal(w.start, '2026-07-06')
   assert.equal(daysBetween(w.start, '2026-07-29') + 1, PAGE_DAYS)

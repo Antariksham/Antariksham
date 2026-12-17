@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
-  APOD_EPOCH, olderWindow, windowEndingAt, mergeApodPages,
+  APOD_EPOCH, isIsoDate, olderWindow, windowEndingAt, mergeApodPages,
   type ApodItem, type ApodWindow,
 } from '@/modules/nasa/services/apodArchive'
 import { Lightbox } from './Lightbox'
@@ -13,7 +13,7 @@ interface Props {
   initialItems: ApodItem[]
   /** Newest available APOD date (bounds the date picker). */
   latestDate: string
-  /** True when the server could not reach NASA (missing key, outage). */
+  /** True when the server could not reach NASA. */
   initialError?: boolean
 }
 
@@ -50,7 +50,7 @@ export function ApodArchive({ initialItems, latestDate, initialError }: Props) {
   // renderable and SSR output is unchanged.
   useEffect(() => {
     const d = new URLSearchParams(window.location.search).get('date')
-    if (!d) return
+    if (!isIsoDate(d)) return
     setJumpDate(d)
     setDone(false)
     load(windowEndingAt(d, latestDate), true)
@@ -115,10 +115,16 @@ export function ApodArchive({ initialItems, latestDate, initialError }: Props) {
         {items.map((item, i) => (
           <button key={item.date} type="button" className="gallery-item press"
             onClick={() => setLightbox(i)} aria-label={`Open ${item.title}, ${item.date}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.thumb} alt={item.title} loading="lazy" decoding="async"
-              className="gallery-img"
-              onError={e => { (e.currentTarget.closest('.gallery-item') as HTMLElement)?.style.setProperty('display', 'none') }} />
+            {item.thumb ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.thumb} alt={item.title} loading="lazy" decoding="async"
+                className="gallery-img"
+                onError={e => { (e.currentTarget.closest('.gallery-item') as HTMLElement)?.style.setProperty('display', 'none') }} />
+            ) : (
+              <span style={{ display: 'block', padding: '52px 16px 32px', color: 'var(--white)' }}>
+                {item.title}
+              </span>
+            )}
             <span className="apod-date-chip">{item.date}</span>
             {item.mediaType === 'video' && <span className="apod-video-chip">▶ Video</span>}
             <span className="gallery-item-title">{item.title}</span>
@@ -144,7 +150,7 @@ export function ApodArchive({ initialItems, latestDate, initialError }: Props) {
       </div>
 
       <p className="sky-note" style={{ marginTop: 18 }}>
-        Every entry links to its original page on apod.nasa.gov. See{' '}
+        Every entry links to the original NASA article. See{' '}
         <Link href="/live/apod" className="body-link">today’s picture</Link> or{' '}
         <Link href="/gallery" className="body-link">search the wider NASA image library</Link>.
       </p>

@@ -1,8 +1,7 @@
 export const apiConfig = {
   nasa: {
     baseUrl:   'https://api.nasa.gov',
-    apod:      'https://api.nasa.gov/planetary/apod',
-    marsRover: 'https://api.nasa.gov/mars-photos/api/v1/rovers',
+    apod:      'https://science.nasa.gov/wp-json/wp/v2/apod-basic',
     neo:       'https://api.nasa.gov/neo/rest/v1',
     images:    'https://images-api.nasa.gov',
   },
