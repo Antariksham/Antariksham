@@ -40,7 +40,7 @@ const LIVE_PAGES = [
     href:  '/live/deep-space',
     icon:  <Globe size={26} />,
     label: 'Deep Space',
-    desc:  'Live telemetry for Voyager 1, Voyager 2, Europa Clipper, Parker Solar Probe and more.',
+    desc:  'Compare distances from Earth and the Sun, spacecraft speeds and one-way light times.',
     color: 'var(--accent)',
     badge: 'LIVE',
   },

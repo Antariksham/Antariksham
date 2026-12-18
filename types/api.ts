@@ -44,6 +44,7 @@ export interface DeepSpaceProbe {
   name:                string
   agency:              string
   launchDate:          string
+  liveData:            boolean
   distanceFromEarth:   number
   distanceFromSun:     number
   velocity:            number

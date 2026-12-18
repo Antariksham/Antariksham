@@ -18,13 +18,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // Bare name — the root layout's titleTemplate appends "| Antariksham", so
     // the old title rendered it twice.
     title:       `${probe.name} — Deep Space Tracker`,
-    description: `Live telemetry for ${probe.name}: distance, velocity and signal delay from NASA Horizons.`,
+    description: `Track ${probe.name} with distances from Earth and the Sun, speed and estimated one-way signal travel time.`,
     fallbackImagePath: ogCardPath({ title: probe.name, eyebrow: 'Deep Space Tracker' }),
   })
 }
 
 export default function ProbePage({ params }: Props) {
-  const { probes, updatedAt } = getDeepSpaceProbes()
+  const { probes } = getDeepSpaceProbes()
   const probe = probes.find(p => p.id === params.id)
 
   if (!probe) {
@@ -36,7 +36,6 @@ export default function ProbePage({ params }: Props) {
     <ProbeDetailPage
       probe={probe}
       allProbes={probes}
-      updatedAt={updatedAt}
     />
   )
 }

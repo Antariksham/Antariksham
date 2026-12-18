@@ -42,6 +42,17 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The Deep Space tracker requests Sun-centred JPL Horizons state vectors for
+Earth (399) and seven spacecraft at a common UT epoch. The Earth range is
+the length of the difference between position vectors. One-way light time
+is the geometric range divided by 299,792.458 km/s, with both endpoints
+held at that epoch. Speed is relative to the Sun. The cards show snapshots
+without extrapolating distance from speed. Each probe has its own
+`liveData` flag and `lastUpdated` epoch. The dated May 2026 reference
+estimates are shared between SSR and API failures. Requests run serially
+within a 12-second budget. CDN caching is one hour for complete results
+and five minutes if any estimate was used.
+
 The ISS tracker loads crew and orbit independently. `/api/iss` still returns
 both. Use `?only=position` for the five-second tracker and homepage speed,
 and `?only=crew` for the five-minute roster poll. The crew service reads the
@@ -313,7 +324,7 @@ env vars are absent — unrelated to app code).
 - ✅ **Learn thumbnails** + generated covers (`LearnThumb`) + a full **admin Learn
   CMS** (`/admin/learn`).
 - ✅ **Deep Space page** rebuilt as a data-driven replica of `deep-space.html`
-  with **live-incrementing counters** and 7 probes.
+  with 7 probes and time-stamped distance snapshots.
 - ✅ **Original "black" design preserved** (see §8).
 - ✅ **`/lunar-sim` (SHIPPED — indexed, linked from `/live` hub + footer
   Intelligence, OG/canonical/JSON-LD in place)** — Lunar Landing Simulator:
@@ -2016,12 +2027,10 @@ before the migration).
 `<Thing>Form.tsx`, `<Thing>RowActions.tsx`, `app/admin/<thing>/{page,new,[id]}`,
 and a sidebar entry in `AdminSidebar.tsx`.
 
-**Add a deep-space probe:** add it to the registry in
-`app/api/deep-space/route.ts` (with a verified Horizons SPKID + fallback) and to
-`STATIC_PROBES` in `getDeepSpace.ts`, plus a `META` entry (emoji/hue/blurb) in
-`DeepSpaceTracker.tsx`. A card + detail page appear automatically. (Only add
-craft that **recede** from the Sun; L2/orbiting instruments like JWST need a
-different card variant.)
+**Add a deep-space probe** in `modules/deepspace/services/getDeepSpace.ts`.
+Include its Horizons SPKID and dated reference distances and speed. Add a
+`META` entry in `DeepSpaceTracker.tsx` and update registry tests and counts.
+The tracker and detail page both read the same registry.
 
 ---
 
@@ -2092,7 +2101,8 @@ the equity is real and dropping it is a permanent loss.
 
 ## 10. Remaining work / roadmap
 
-Earth-relative probe distances and signal delays still need a separate review.
+The one-way light time is a geometric estimate. Precise radio navigation
+would require accounting for endpoint motion during signal travel.
 The ISS crew source is community maintained. Check for a suitable agency feed
 if crew changes need faster confirmation during handovers.
 

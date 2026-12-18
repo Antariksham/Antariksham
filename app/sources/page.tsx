@@ -69,7 +69,7 @@ const SOURCES: { category: string; items: SourceEntry[] }[] = [
     category: 'Live Data APIs',
     items: [
       { name: 'NASA Science APOD',     url: apiConfig.nasa.apod, description: 'Provides the Astronomy Picture of the Day, the archive and astronomers’ explanations.', type: 'api' },
-      { name: 'NASA JPL Horizons',      url: 'https://ssd.jpl.nasa.gov/horizons/',    description: 'Provides real-time ephemeris data for our Deep Space Tracker — Voyager 1, Voyager 2, Parker Solar Probe, Europa Clipper, and Lucy.', type: 'api' },
+      { name: 'NASA JPL Horizons',      url: 'https://ssd.jpl.nasa.gov/horizons/',    description: 'Provides positions and velocities for Earth and seven spacecraft. We calculate Earth distance from their positions at the same time and estimate one-way light time in vacuum.', type: 'api' },
       { name: 'Launch Library 2',       url: 'https://thespacedevs.com/llapi',        description: 'Powers our Launch Tracker with upcoming and recent launch data across all agencies and providers.', type: 'api' },
       { name: 'CelesTrak', url: 'https://celestrak.org/', description: 'Orbital elements used to calculate the position of the International Space Station every five seconds.', type: 'api' },
       { name: 'People in Space', url: apiConfig.iss.crewSource, description: 'Community-maintained roster by Corquaid. The tracker shows only people listed aboard the ISS. Crew changes may take time to appear.', type: 'api' },

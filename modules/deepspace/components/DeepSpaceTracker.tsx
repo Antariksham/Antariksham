@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import type { DeepSpaceProbe } from '@/types/api'
-
-const AU_KM = 149_597_870.7
+import { AU_KM } from '../services/horizons'
+import { formatAU, formatSignalDelay, sourceLabel } from '../services/display'
 
 // ── Per-probe presentation metadata (add a probe → add an entry) ──
 // Everything else (distance, velocity, signal, days) is data-driven from the
@@ -31,41 +31,20 @@ function meta(id: string): ProbeMeta {
 
 // ── Formatting ────────────────────────────────────────────────
 const nf = new Intl.NumberFormat('en-US')
-const kmExact   = (km: number) => nf.format(Math.round(km)) + ' km'
-const kmBillion = (km: number) => (km / 1e9).toFixed(2)
-const daysSince = (d: string) => Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000)
-function fmtDelay(hours: number): string {
-  if (hours < 1 / 60) return Math.round(hours * 3600) + ' sec'
-  if (hours < 1)      return Math.round(hours * 60) + ' min'
-  const h = Math.floor(hours)
-  const m = Math.round((hours - h) * 60)
-  return m ? `${h} hr ${m} min` : `${h} hr`
-}
-function statusColor(s: string) {
-  return s === 'lost' ? '#e74c3c' : s === 'degraded' ? '#f39c12' : '#2ecc71'
+function formatDistance(km: number, live: boolean) {
+  if (live) return nf.format(Math.round(km)) + ' km'
+  const billion = km >= 1e9
+  return '≈' + (km / (billion ? 1e9 : 1e6)).toPrecision(km >= 1e10 ? 4 : 3) + (billion ? ' billion km' : ' million km')
 }
 
-// ── Ticking clock — re-renders every 100ms so the counters climb live ──
-function useNow(active: boolean, ms = 100): number {
-  const [now, setNow] = useState(0)
-  useEffect(() => {
-    if (!active) return
-    setNow(Date.now())
-    const id = setInterval(() => setNow(Date.now()), ms)
-    return () => clearInterval(id)
-  }, [active, ms])
-  return now
-}
+const daysSince = (d: string) => Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000)
 
 interface Props {
   initialProbes: DeepSpaceProbe[]
-  updatedAt: string
 }
 
 export function DeepSpaceTracker({ initialProbes }: Props) {
   const [probes, setProbes] = useState(initialProbes)
-  const [liveFeed, setLiveFeed] = useState(false)   // true once client live data arrives
-  const baseTime = useRef<number>(Date.now())
   const [mounted, setMounted] = useState(false)
 
   // Live refresh from the API-proxy (real NASA Horizons vectors, cached fallback)
@@ -79,9 +58,7 @@ export function DeepSpaceTracker({ initialProbes }: Props) {
         const data = await res.json()
         const next: DeepSpaceProbe[] = Array.isArray(data) ? data : data.probes
         if (alive && Array.isArray(next) && next.length) {
-          baseTime.current = Date.now()
           setProbes(next)
-          setLiveFeed(true)
         }
       } catch { /* keep current */ }
     }
@@ -90,9 +67,10 @@ export function DeepSpaceTracker({ initialProbes }: Props) {
     return () => { alive = false; clearInterval(id) }
   }, [])
 
-  // Hero summary — computed from the probe set
+  const count = probes.filter(p => p.liveData).length
+  const complete = count === probes.length
   const farthest = probes.reduce((a, b) => (b.distanceFromSun > a.distanceFromSun ? b : a), probes[0])
-  const maxDelay = probes.reduce((m, p) => Math.max(m, p.signalDelay), 0)
+  const longest = probes.reduce((a, b) => (b.signalDelay > a.signalDelay ? b : a), probes[0])
 
   return (
     <div style={{ paddingTop: 'var(--nav-height)' }}>
@@ -104,16 +82,16 @@ export function DeepSpaceTracker({ initialProbes }: Props) {
         <div className="container" style={{ position: 'relative', zIndex: 1, padding: '2rem 1.5rem 2.5rem' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontFamily: 'var(--font-sans)', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '2px', textTransform: 'uppercase', color: '#7fb0ff', border: '1px solid rgba(79,142,247,0.35)', padding: '0.3rem 0.8rem', borderRadius: '20px', background: 'rgba(79,142,247,0.1)', marginBottom: '1rem' }}>
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#4f8ef7', boxShadow: '0 0 8px #4f8ef7', animation: 'blink 1.4s infinite' }} />
-            Live Telemetry · NASA Horizons
+            {complete ? 'NASA JPL Horizons' : count ? 'Horizons + reference estimates' : 'Reference estimates · May 2026'}
           </span>
           <h1 style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 'clamp(2rem, 5vw, 3.4rem)', letterSpacing: '-0.02em', lineHeight: 1.08, color: '#ffffff', margin: 0 }}>
             Deep Space <span style={{ color: '#4f8ef7' }}>Mission</span> Tracker
           </h1>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.75rem', marginTop: '1.5rem' }}>
-            <HeroStat value={String(probes.length)} label="Active Missions" />
-            <HeroStat value={farthest ? `${farthest.distanceFromSun.toFixed(1)} AU` : '—'} label={`Farthest — ${farthest?.name ?? ''}`} />
-            <HeroStat value={fmtDelay(maxDelay)} label="Max Signal Delay" />
+            <HeroStat value={String(probes.length)} label="Missions tracked" />
+            <HeroStat value={`${farthest.liveData ? '' : '≈'}${farthest.distanceFromSun.toFixed(1)} AU`} label={`Farthest from Sun · ${farthest.name}`} />
+            <HeroStat value={`≈${formatSignalDelay(longest.signalDelay)}`} label="Longest one-way delay" />
             <HeroStat value="299,792" label="Speed of Light (km/s)" />
           </div>
         </div>
@@ -124,14 +102,16 @@ export function DeepSpaceTracker({ initialProbes }: Props) {
         <div className="section-head" style={{ marginBottom: '1.75rem' }}>
           <div>
             <h2 className="section-title">Spacecraft in Deep Space</h2>
-            <span className="section-eyebrow">Distances update live · sourced from NASA Horizons</span>
+            <p style={{ color: 'var(--dim)', fontSize: '0.9rem', marginTop: '0.5rem' }}>
+              {count ? `${count} of ${probes.length} positions from NASA JPL Horizons.` : 'Showing reference estimates from May 2026.'}
+              {count > 0 && !complete && ' Other values are reference estimates from May 2026.'}
+            </p>
           </div>
-          {liveFeed && <span style={{ fontFamily: 'var(--font-sans)', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#2ecc71', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: '#2ecc71', boxShadow: '0 0 8px #2ecc71', animation: 'blink 1.5s infinite' }} />Live</span>}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {probes.map(p => (
-            <MissionCard key={p.id} probe={p} baseTime={baseTime.current} mounted={mounted} />
+            <MissionCard key={p.id} probe={p} mounted={mounted} />
           ))}
         </div>
 
@@ -156,17 +136,12 @@ function HeroStat({ value, label }: { value: string; label: string }) {
 }
 
 // ── Mission card (data-driven) ────────────────────────────────
-function MissionCard({ probe, baseTime, mounted }: { probe: DeepSpaceProbe; baseTime: number; mounted: boolean }) {
-  const m       = meta(probe.id)
-  const now     = useNow(mounted)
-  const elapsed = mounted && now ? (now - baseTime) / 1000 : 0
-
-  const baseKm  = probe.distanceFromSun * AU_KM
-  const liveKm  = baseKm + probe.velocity * elapsed           // ← climbs live
-  const kmh     = Math.round(probe.velocity * 3600)
+function MissionCard({ probe, mounted }: { probe: DeepSpaceProbe; mounted: boolean }) {
+  const m = meta(probe.id)
+  const sunKm = probe.distanceFromSun * AU_KM
+  const earthKm = probe.distanceFromEarth * AU_KM
   const days    = daysSince(probe.launchDate)
   const journey = Math.min(100, (Math.log10(Math.max(probe.distanceFromSun, 0.04)) - Math.log10(0.04)) / (Math.log10(180) - Math.log10(0.04)) * 100)
-  const sColor  = statusColor(probe.communicationStatus)
 
   return (
     <article style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '16px', overflow: 'hidden' }}>
@@ -183,10 +158,6 @@ function MissionCard({ probe, baseTime, mounted }: { probe: DeepSpaceProbe; base
                 <span style={{ fontSize: '64px', filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.6))' }}>{m.emoji}</span>
               </>}
           <span style={{ position: 'absolute', top: '1rem', left: '1rem', background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', padding: '0.3rem 0.7rem', borderRadius: '8px', fontFamily: 'var(--font-sans)', fontSize: '0.72rem', fontWeight: 700, color: '#fff', letterSpacing: '0.5px' }}>{probe.agency}</span>
-          <span style={{ position: 'absolute', bottom: '1rem', left: '1rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.75rem', borderRadius: '20px', fontFamily: 'var(--font-sans)', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: sColor, background: 'rgba(0,0,0,0.55)', border: `1px solid ${sColor}` }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: sColor, animation: 'blink 1.5s infinite' }} />
-            {probe.communicationStatus}
-          </span>
         </div>
 
         {/* Data panel */}
@@ -194,37 +165,40 @@ function MissionCard({ probe, baseTime, mounted }: { probe: DeepSpaceProbe; base
           <div>
             <div style={{ fontFamily: 'var(--font-sans)', fontSize: '1.5rem', fontWeight: 900, letterSpacing: '-0.5px', lineHeight: 1.2, color: 'var(--text-primary)' }}>{probe.name}</div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: '0.3rem' }}>
-              {probe.missionPhase} · {probe.targetBody} · Launched {new Date(probe.launchDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+              {probe.missionPhase} · {probe.targetBody} · Launched {new Date(probe.launchDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}
             </div>
           </div>
 
-          {/* LIVE distance */}
-          <div style={{ background: 'linear-gradient(135deg, rgba(79,142,247,0.08) 0%, rgba(120,60,220,0.05) 100%)', border: '1px solid rgba(79,142,247,0.22)', borderRadius: '12px', padding: '1rem 1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontFamily: 'var(--font-sans)', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--accent)', marginBottom: '0.35rem' }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)', animation: 'blink 1s infinite' }} />
-              Live · Distance from the Sun
+          <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '12px', padding: '1rem 1.25rem' }}>
+            <div style={{ color: 'var(--accent)', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.75rem' }}>
+              {sourceLabel(probe)}
             </div>
-            <div style={{ fontFamily: 'var(--font-sans)', fontSize: 'clamp(1.25rem, 2.6vw, 1.7rem)', fontWeight: 900, letterSpacing: '-0.5px', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
-              {kmExact(liveKm)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-              kilometres · travelling at ~{nf.format(kmh)} km/h
-            </div>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '1rem', margin: 0 }}>
+              {Object.entries({ Earth: earthKm, Sun: sunKm }).map(([body, km]) => (
+                <div key={body}>
+                  <dt style={{ fontSize: '0.78rem', color: 'var(--dim)' }}>Distance from {body}</dt>
+                  <dd style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                    {formatDistance(km, probe.liveData)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
           {/* Stats */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
-            <MStat value={kmBillion(liveKm)} label="Distance (Billion km)" color="var(--accent)" />
-            <MStat value={nf.format(days)} label="Days Since Launch" />
-            <MStat value={probe.velocity.toFixed(1)} label="Speed (km/s)" color="#2ecc71" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(124px, 1fr))', gap: '0.75rem' }}>
+            <MStat value={formatAU(probe.distanceFromEarth)} label="From Earth (AU)" color="var(--accent)" />
+            <MStat value={formatAU(probe.distanceFromSun)} label="From Sun (AU)" color="var(--accent)" />
+            <MStat value={mounted ? nf.format(days) : '—'} label="Days Since Launch" />
+            <MStat value={probe.velocity.toFixed(1)} label="Speed relative to Sun (km/s)" />
           </div>
 
           {/* Signal */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
             <span style={{ fontSize: '1.4rem' }}>📡</span>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)' }}>One-Way Signal Travel Time</div>
-              <div style={{ fontFamily: 'var(--font-sans)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{fmtDelay(probe.signalDelay)}</div>
+              <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-muted)' }}>Estimated one-way light time from Earth</div>
+              <div style={{ fontFamily: 'var(--font-sans)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{formatSignalDelay(probe.signalDelay)}</div>
             </div>
           </div>
 
@@ -240,7 +214,7 @@ function MissionCard({ probe, baseTime, mounted }: { probe: DeepSpaceProbe; base
           </div>
 
           <Link href={`/live/deep-space/${probe.id}`} style={{ fontFamily: 'var(--font-sans)', fontSize: '0.78rem', fontWeight: 600, letterSpacing: '0.04em', color: 'var(--accent)', textDecoration: 'none' }}>
-            Full telemetry →
+            Mission details →
           </Link>
         </div>
       </div>
