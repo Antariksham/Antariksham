@@ -28,6 +28,15 @@ export interface ISSPosition {
 export interface ISSCrew {
   name:  string
   craft: string
+  agency?: string
+  role?: string
+  spacecraft?: string
+}
+
+export interface ISSRoster {
+  crew: ISSCrew[]
+  crewStatus: 'fresh' | 'stale' | 'unavailable'
+  crewCheckedAt: string | null
 }
 
 export interface DeepSpaceProbe {

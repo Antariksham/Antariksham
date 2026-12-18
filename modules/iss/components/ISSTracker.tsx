@@ -1,20 +1,20 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { Navigation, Gauge, MoveVertical, Globe, Satellite, Users } from 'lucide-react'
+import { Navigation, Gauge, MoveVertical, Globe } from 'lucide-react'
 import { latLngToSVG } from '@/modules/iss/services/getISS'
-import type { ISSPosition, ISSCrew } from '@/types/api'
+import { ISSCrewPanel } from './ISSCrewPanel'
+import type { ISSPosition } from '@/types/api'
 
 interface Props {
   initialPosition: ISSPosition | null
-  crew:            ISSCrew[]
 }
 
 const MAP_W     = 1000
 const MAP_H     = 500
 const MAX_TRAIL = 80
 
-export function ISSTracker({ initialPosition, crew }: Props) {
+export function ISSTracker({ initialPosition }: Props) {
   const [position, setPosition]     = useState<ISSPosition | null>(initialPosition)
   // Seeded here rather than in the effect below so the effect stops reading
   // `initialPosition` at all — it is a mount-only effect that owns a 5s polling
@@ -27,9 +27,8 @@ export function ISSTracker({ initialPosition, crew }: Props) {
       ? [latLngToSVG(initialPosition.latitude, initialPosition.longitude, MAP_W, MAP_H)]
       : [],
   )
-  const [lastUpdate, setLastUpdate] = useState<Date>(new Date())
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null)
   const [isLive, setIsLive]         = useState(true)
-  const [crewList, setCrewList]     = useState<ISSCrew[]>(crew)
   const intervalRef                 = useRef<NodeJS.Timeout | null>(null)
   const failCountRef                = useRef(0)
   const busyRef                     = useRef(false)
@@ -45,14 +44,13 @@ export function ISSTracker({ initialPosition, crew }: Props) {
       const ctrl  = new AbortController()
       const timer = setTimeout(() => ctrl.abort(), 9000)
       try {
-        const res  = await fetch('/api/iss', { signal: ctrl.signal })
+        const res  = await fetch('/api/iss?only=position', { signal: ctrl.signal })
         const data = await res.json()
         if (data.position) {
           failCountRef.current = 0
           setPosition(data.position)
           setLastUpdate(new Date())
           setIsLive(true)
-          if (data.crew?.length) setCrewList(data.crew)
           const pt = latLngToSVG(data.position.latitude, data.position.longitude, MAP_W, MAP_H)
           setTrail(prev => [...prev, pt].slice(-MAX_TRAIL))
         } else {
@@ -96,7 +94,7 @@ export function ISSTracker({ initialPosition, crew }: Props) {
             ISS Live Tracker
           </h1>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'rgba(var(--ink),0.55)', margin: '0 0 28px', letterSpacing: '0.05em' }}>
-            Live Telemetry Data · Updates every 5 seconds
+            Orbital position · Updates every 5 seconds
           </p>
 
           {/* Stat cards */}
@@ -201,37 +199,14 @@ export function ISSTracker({ initialPosition, crew }: Props) {
           </svg>
 
           <div style={{ position: 'absolute', bottom: '12px', right: '16px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'rgba(var(--ink),0.55)' }}>
-            {lastUpdate.toLocaleTimeString()}
+            {lastUpdate?.toLocaleTimeString() ?? '—'}
           </div>
           <div style={{ position: 'absolute', top: '12px', left: '16px', fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(79,142,247,0.5)' }}>
             Equirectangular Projection
           </div>
         </div>
 
-        {/* Crew */}
-        {crewList.length > 0 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <Users size={13} color="#4f8ef7" />
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.25em', textTransform: 'uppercase', color: '#4f8ef7' }}>
-                Current Crew — {crewList.length} Aboard
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px,1fr))', gap: '12px' }}>
-              {crewList.map((member, i) => (
-                <div key={i} style={{ background: 'var(--black)', border: '1px solid rgba(var(--ink),0.08)', borderRadius: '10px', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(79,142,247,0.1)', border: '1px solid rgba(79,142,247,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Satellite size={14} color="#4f8ef7" />
-                  </div>
-                  <div>
-                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', color: 'var(--white)', margin: '0 0 3px' }}>{member.name}</p>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.15em', textTransform: 'uppercase', color: '#2ecc71' }}>{member.craft}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <ISSCrewPanel />
 
         <div style={{ marginTop: '40px', paddingTop: '24px', borderTop: '1px solid rgba(var(--ink),0.08)' }}>
           <a href="/live" style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', letterSpacing: '0.2em', textTransform: 'uppercase', color: '#4f8ef7', textDecoration: 'none' }}>

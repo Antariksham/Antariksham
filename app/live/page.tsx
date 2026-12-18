@@ -16,7 +16,7 @@ const LIVE_PAGES = [
     href:  '/live/iss-tracker',
     icon:  <Satellite size={26} />,
     label: 'ISS Tracker',
-    desc:  'Real-time position, altitude, velocity and crew of the International Space Station.',
+    desc:  'Track the International Space Station in real time and see its latest reported crew.',
     color: 'var(--green)',
     badge: 'LIVE',
   },

@@ -42,6 +42,16 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The ISS tracker loads crew and orbit independently. `/api/iss` still returns
+both. Use `?only=position` for the five-second tracker and homepage speed,
+and `?only=crew` for the five-minute roster poll. The crew service reads the
+community-maintained People in Space dataset and selects only `iss: true`.
+Each warm instance caches the last successful check for an hour. Failed
+refreshes back off for five minutes. A saved list is labelled stale and
+expires 24 hours after its last successful check. A cold instance without a
+valid list returns an unavailable state. `crewCheckedAt` records the time our
+server read the source, not the time an astronaut arrived or departed.
+
 The homepage status strip reads ISS speed from `position.velocity` (km/h)
 and the probe roster from `probes`. Voyager 1 shows distance from the Sun
 in billion km. Only confirmed Horizons data includes velocity. Fallback
@@ -2082,8 +2092,9 @@ the equity is real and dropping it is a permanent loss.
 
 ## 10. Remaining work / roadmap
 
-The homepage fix leaves the tracker APIs unchanged. Follow up separately on
-ISS crew freshness and Earth-relative probe distances and signal delays.
+Earth-relative probe distances and signal delays still need a separate review.
+The ISS crew source is community maintained. Check for a suitable agency feed
+if crew changes need faster confirmation during handovers.
 
 Complete [Supabase production setup](docs/database-deploy.md) and verify the
 baseline before merging the first automatic database change.

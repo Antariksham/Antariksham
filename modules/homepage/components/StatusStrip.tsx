@@ -39,7 +39,7 @@ function useFeed<T>(url: string, read: (payload: unknown) => T | null) {
 }
 
 export function StatusStrip() {
-  const issSpeed = useFeed('/api/iss', readIssSpeed)
+  const issSpeed = useFeed('/api/iss?only=position', readIssSpeed)
   const space = useFeed('/api/deep-space', readProbeStatus)
 
   const items = [
