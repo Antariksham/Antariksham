@@ -42,6 +42,12 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The homepage status strip reads ISS speed from `position.velocity` (km/h)
+and the probe roster from `probes`. Voyager 1 shows distance from the Sun
+in billion km. Only confirmed Horizons data includes velocity. Fallback
+distances are labelled estimates. Each feed refreshes independently, with
+tracker links in place of unavailable readings.
+
 [Database deployment](docs/database-deploy.md) validates new SQL in
 `supabase/changes/` and guards deployment from main. Legacy migrations stay frozen.
 
@@ -2075,6 +2081,9 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+The homepage fix leaves the tracker APIs unchanged. Follow up separately on
+ISS crew freshness and Earth-relative probe distances and signal delays.
 
 Complete [Supabase production setup](docs/database-deploy.md) and verify the
 baseline before merging the first automatic database change.
