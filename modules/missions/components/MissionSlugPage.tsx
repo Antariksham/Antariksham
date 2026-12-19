@@ -90,6 +90,7 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
           buildMissionJsonLd({
             name:          mission.name,
             slug:          mission.slug,
+            language:      mission.language,
             description:   mission.description,
             featuredImage: mission.featuredImage,
             launchDate:    mission.launchDate,
@@ -101,7 +102,7 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
           }, siteConfig),
           buildBreadcrumbs([
             { name: 'Missions', path: '/missions' },
-            { name: mission.name, path: `/mission/${mission.slug}` },
+            { name: mission.name, path: sectionHref('missions', mission.slug, mission.language) },
           ], siteConfig),
         ]) }}
       />

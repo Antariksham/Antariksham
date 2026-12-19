@@ -152,7 +152,7 @@ export async function createAdminKnowledge(payload: KnowledgePayload): Promise<{
 
 export async function updateAdminKnowledge(id: string, payload: KnowledgePayload): Promise<boolean> {
   const db     = supabaseAdmin()
-  const record = toRecord(payload)
+  const record = { ...toRecord(payload), updated_at: new Date().toISOString() }
 
   await assertSlugAvailable(db, 'knowledge_articles', payload.slug, id)
 

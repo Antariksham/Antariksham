@@ -1,3 +1,4 @@
+import { contentDate } from '@/modules/seo/contentDate'
 import { cache } from 'react'
 import { supabase } from '@/lib/supabase'
 import type {
@@ -20,7 +21,7 @@ function isMissingDetailsColumn(error: any): boolean {
   return msg.includes('details') && (msg.includes('does not exist') || msg.includes('column') || error?.code === '42703')
 }
 
-interface MissionTranslation { language_code: string; name: string; description: string | null }
+interface MissionTranslation { language_code: string; updated_at: string; name: string; description: string | null }
 
 // Published translations for a mission (all languages). Tolerant: if the
 // mission_translations table doesn't exist yet or the query fails, returns []
@@ -28,7 +29,7 @@ interface MissionTranslation { language_code: string; name: string; description:
 async function fetchMissionTranslations(missionId: string): Promise<MissionTranslation[]> {
   const { data, error } = await supabase
     .from('mission_translations')
-    .select('language_code, name, description')
+    .select('language_code, updated_at, name, description')
     .eq('mission_id', missionId)
     .eq('is_published', true)
   if (error || !data) return []
@@ -287,7 +288,7 @@ function normalizeFull(
     launch:         launchFromDetails(row.details),
     media:          effectiveMedia(row.details, row.featured_image || null),
     createdAt:     row.created_at || '',
-    updatedAt:     row.updated_at || '',
+    updatedAt:     contentDate(row.updated_at, row.created_at, t?.updated_at) || '',
     agency:        ag ? {
       id:          ag.id,
       name:        ag.name,

@@ -43,6 +43,7 @@ export function LearnArticlePage({ article, lang = 'en' }: Props) {
           buildLearnJsonLd({
             title:           article.title,
             slug:            article.slug,
+            language:        article.language,
             excerpt:         article.excerpt,
             thumbnail:       article.thumbnail,
             difficultyLevel: article.difficultyLevel,
@@ -51,7 +52,7 @@ export function LearnArticlePage({ article, lang = 'en' }: Props) {
           }, siteConfig),
           buildBreadcrumbs([
             { name: 'Learn', path: '/learn' },
-            { name: article.title, path: `/learn/${article.slug}` },
+            { name: article.title, path: sectionHref('learn', article.slug, article.language) },
           ], siteConfig),
         ]) }}
       />

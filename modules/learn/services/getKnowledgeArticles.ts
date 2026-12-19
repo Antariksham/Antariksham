@@ -1,9 +1,10 @@
+import { contentDate } from '@/modules/seo/contentDate'
 import { cache } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { KnowledgeArticle, KnowledgeArticleCard } from '@/types/knowledge'
 import { DEFAULT_LANGUAGE, isLanguageCode, type LanguageCode } from '@/lib/i18n'
 
-interface KnowledgeTranslation { language_code: string; title: string; excerpt: string | null; content: string | null }
+interface KnowledgeTranslation { language_code: string; updated_at: string; title: string; excerpt: string | null; content: string | null }
 
 // Published translations for a knowledge article (all languages). Tolerant: if
 // the knowledge_translations table doesn't exist yet or the query fails, returns
@@ -11,7 +12,7 @@ interface KnowledgeTranslation { language_code: string; title: string; excerpt: 
 async function fetchKnowledgeTranslations(articleId: string): Promise<KnowledgeTranslation[]> {
   const { data, error } = await supabase
     .from('knowledge_translations')
-    .select('language_code, title, excerpt, content')
+    .select('language_code, updated_at, title, excerpt, content')
     .eq('knowledge_article_id', articleId)
     .eq('is_published', true)
   if (error || !data) return []
@@ -131,7 +132,7 @@ function normalizeFull(row: any, lang: LanguageCode = DEFAULT_LANGUAGE, translat
     thumbnail:       row.thumbnail ?? null,
     seoId:           row.seo_id || null,
     createdAt:       row.created_at || '',
-    updatedAt:       row.updated_at || '',
+    updatedAt:       contentDate(row.updated_at, row.created_at, t?.updated_at) || '',
     language:            served,
     availableLanguages: [DEFAULT_LANGUAGE, ...Array.from(new Set(otherLangs))],
   }

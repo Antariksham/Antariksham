@@ -1,3 +1,4 @@
+import { articleListLanguages } from '@/lib/i18n'
 import { getArticles, getFeaturedArticles } from '@/modules/articles/services/getArticles'
 import { getCategories } from '@/modules/articles/services/getCategories'
 import { ArticlesPage } from '@/modules/articles/components/ArticlesPage'
@@ -5,7 +6,8 @@ import type { Metadata } from 'next'
 import { buildPageMetadata } from '@/modules/seo/pageMetadata'
 
 export const metadata: Metadata = buildPageMetadata({
-  path:        '/articles',
+  path:        articleListLanguages.en,
+  languages:   articleListLanguages,
   title:       'Articles',
   description: 'Space articles, mission updates, and scientific discoveries from NASA, ISRO, SpaceX, ESA and beyond.',
 })

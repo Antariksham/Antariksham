@@ -96,8 +96,8 @@ export function ArticleView({
         dangerouslySetInnerHTML={{ __html: JSON.stringify([
           buildArticleJsonLd(article),
           buildBreadcrumbs([
-            { name: 'Articles', path: '/articles' },
-            { name: article.title, path: `/article/${article.slug}` },
+            { name: article.language === 'hi' ? 'लेख' : 'Articles', path: articlesListHref(article.language) },
+            { name: article.title, path: articleHref(article.slug, article.language) },
           ], siteConfig),
           buildFaqJsonLd(article.content || ''),
         ].filter(Boolean)) }}

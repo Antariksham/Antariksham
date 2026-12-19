@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { localizedAlternates, type LanguageCode } from '@/lib/i18n'
+import { articleHref, localizedAlternates, type LanguageCode } from '@/lib/i18n'
 import { buildPageMetadata } from '@/modules/seo/pageMetadata'
 import { ogCardPath } from '@/modules/seo/socialMeta'
 import { siteConfig } from '@/config/site'
@@ -59,7 +59,7 @@ export function buildArticleMetadata(article: Article, lang: LanguageCode): Meta
 // data was previously absent). JSON.stringify drops the `undefined` fields.
 export function buildArticleJsonLd(article: Article): Record<string, unknown> {
   const isNews = article.articleType === 'breaking-news' || article.articleType === 'mission-update'
-  const url = `${siteConfig.url}/article/${article.slug}`
+  const url = `${siteConfig.url}${articleHref(article.slug, article.language)}`
   return {
     '@context': 'https://schema.org',
     '@type':    isNews ? 'NewsArticle' : 'Article',
