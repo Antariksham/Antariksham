@@ -104,7 +104,7 @@ styles/               # globals.css only
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.18+ or 24 LTS for the built-in TypeScript test runner
 - A [Supabase](https://supabase.com) project
 - A [Vercel](https://vercel.com) account (for deployment)
 

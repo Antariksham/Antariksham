@@ -18,8 +18,8 @@ function cld() {
   return cloudinary
 }
 
-// Signs a SIGNED CldUploadWidget upload. Called from the thin route handler at
-// /api/admin/cloudinary/sign (the widget's signatureEndpoint needs a URL).
+// Sign uploads from the Cloudinary widget through the admin route at
+// /api/admin/cloudinary/sign.
 export async function signCloudinaryUpload(paramsToSign: Record<string, string>) {
   if (!(await getAdminUser())) return { error: 'Unauthorized' as const }
   if (!process.env.CLOUDINARY_API_SECRET) return { error: 'Cloudinary is not configured' as const }

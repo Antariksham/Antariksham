@@ -410,7 +410,9 @@ encode WebP costs the upload its thumbnail, not the upload.
 
 ### Cloudinary takes the same metadata, one step later
 
-`<CldUploadWidget>` is a third-party iframe that hands the file over only after
+The Cloudinary tab loads the official Upload Widget via `next/script`.
+The widget requests a signature from `/api/admin/cloudinary/sign` and
+sends the file directly to Cloudinary. It reports an image only after
 it has landed, so there is nowhere to interrupt beforehand. Each upload is
 recorded, its asset id reported back, and `MediaMetadataDialog` opens once the
 widget closes to `PATCH` the same title / alt / credit / tags onto the rows.
