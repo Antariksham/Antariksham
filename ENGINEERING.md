@@ -1919,23 +1919,30 @@ the plan, and the polish items in §10.
   constructor only needs them to exist, and the build then exits 0 instead of
   hitting the rule-8 `supabaseUrl is required` error. The SSR data fetches log
   `ENOTFOUND placeholder.supabase.co` and fall back; that is expected noise.
+- **After framework upgrades**, run `npm start` against a test database.
+  Build with no authors, then add a test author and open `/authors/<slug>`
+  twice. Check for HTTP 200 on both the first render and the cached response,
+  the author's name, public navigation, `lang="en"` and the canonical URL.
+  Check a prebuilt route such as `/explore/topics/mars` too. A development
+  server can hide a production-only error from reading request headers
+  during static rendering.
 
 ---
 
 ## 4. Architecture
 
-Next.js **14 App Router**, TypeScript, Supabase, deployed on Vercel.
+Next.js **15 App Router**, TypeScript, Supabase, deployed on Vercel.
 
 ```
 app/                     # routes (App Router)
   page.tsx               # homepage → modules/homepage
-  news/[slug]/           # article reading page (SSR metadata: JSON-LD/OG/canonical)
+  article/[slug]/        # article reading page (SSR metadata: JSON-LD/OG/canonical)
   missions/ , learn/ , live/*  # public sections
   live/deep-space/       # data-driven live tracker (+ [id] detail)
   admin/*                # CMS (own layout, no public nav/footer)
   api/                   # server API-proxy layer (Horizons, ISS, launches, admin CRUD)
 modules/                 # feature modules: components/ + services/ per feature
-  homepage, news, missions, learn, deepspace, iss, nasa, launches, search, admin
+  homepage, articles, missions, learn, deepspace, iss, nasa, launches, search, admin
 components/layout/       # Navbar, Footer, ThemeToggle (global chrome)
 config/                  # site.ts, navigation.ts, api.ts
 lib/                     # supabase.ts, utils.ts
