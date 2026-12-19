@@ -129,8 +129,9 @@ export function useAutosave<T>({ storageKey, data, save, debounceMs = 2000, enab
   const saveNow = useCallback(() => { if (timer.current) clearTimeout(timer.current); return persist() }, [persist])
 
   /** Mark the current snapshot as saved out-of-band (after a manual Save/Publish). */
-  const markSaved = useCallback(() => {
-    savedJson.current = JSON.stringify(dataRef.current)
+  const markSaved = useCallback((submitted: T = dataRef.current) => {
+    if (timer.current) clearTimeout(timer.current)
+    savedJson.current = JSON.stringify(submitted)
     setLastSaved(Date.now())
     setState('saved')
     try { localStorage.removeItem(storageKey) } catch {}

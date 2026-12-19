@@ -1,3 +1,4 @@
+import { publicationFields } from '@/modules/admin/scheduling/scheduling'
 import { supabaseAdmin } from '@/lib/supabase'
 import { enforceSingleFeatured } from './featuredExclusive'
 import { assertSlugAvailable, isUniqueViolation, SlugConflictError } from './adminErrors'
@@ -18,12 +19,24 @@ function isMissingSchedulingColumn(error: any): boolean {
   return (msg.includes('scheduled_at') || msg.includes('expire_at')) &&
     (msg.includes('does not exist') || msg.includes('column') || error?.code === '42703')
 }
-function isMissingOptionalColumn(error: any): boolean {
-  return isMissingFeaturedMetaColumn(error) || isMissingSchedulingColumn(error)
-}
-function stripOptional(row: Record<string, any>): Record<string, any> {
-  const { featured_image_meta, scheduled_at, expire_at, ...rest } = row
-  return rest
+// Older schemas may lack optional columns. Never turn a request to schedule
+// or expire an article into a successful write with its dates stripped.
+async function writeArticle<T extends { error: unknown }>(
+  row: Record<string, unknown>, write: (fields: Record<string, unknown>) => PromiseLike<T>,
+): Promise<T> {
+  const fields = { ...row }
+  let result = await write(fields)
+  while (result.error) {
+    if (isMissingFeaturedMetaColumn(result.error) && 'featured_image_meta' in fields) {
+      delete fields.featured_image_meta
+    } else if (isMissingSchedulingColumn(result.error) && 'scheduled_at' in fields
+      && !fields.scheduled_at && !fields.expire_at) {
+      delete fields.scheduled_at
+      delete fields.expire_at
+    } else break
+    result = await write(fields)
+  }
+  return result
 }
 
 // ── List / search ─────────────────────────────────────────────
@@ -205,7 +218,10 @@ export async function getAdminArticleById(id: string): Promise<AdminArticleFull 
     ({ data, error } = await db.from('articles').select(`${baseCols}, featured_image_meta`).eq('id', id).single())
   }
   if (error && isMissingFeaturedMetaColumn(error)) {
-    ({ data, error } = await db.from('articles').select(baseCols).eq('id', id).single())
+    ({ data, error } = await db.from('articles').select(`${baseCols}, scheduled_at, expire_at`).eq('id', id).single())
+    if (error && isMissingSchedulingColumn(error)) {
+      ({ data, error } = await db.from('articles').select(baseCols).eq('id', id).single())
+    }
   }
 
   if (error || !data) return null
@@ -250,6 +266,7 @@ export interface ArticlePayload {
   tagIds:        string[]
   scheduledAt?:  string | null   // ISO — when status is 'scheduled'
   expireAt?:     string | null   // ISO — auto-archive at this time
+  autosave?:     boolean
   republish?:    boolean         // re-stamp published_at to now even if already published
 }
 
@@ -266,22 +283,16 @@ export async function createAdminArticle(payload: ArticlePayload): Promise<{ id:
     featured_image: payload.featuredImage || null,
     featured_image_meta: payload.featuredImageMeta || null,
     author_id:      payload.authorId || null,
-    status:         payload.status,
     article_type:   payload.articleType,
     featured:       payload.featured,
     reading_time:   payload.readingTime,
-    published_at:   payload.status === 'published' ? new Date().toISOString() : null,
-    scheduled_at:   payload.status === 'scheduled' ? (payload.scheduledAt || null) : null,
-    expire_at:      payload.expireAt || null,
+    ...publicationFields(payload, null),
     views:          0,
   }
 
-  let { data, error }: { data: any; error: any } = await db.from('articles').insert(row).select('id').single()
-
-  // Retry without the optional columns if their migrations aren't applied yet.
-  if (error && isMissingOptionalColumn(error)) {
-    ({ data, error } = await db.from('articles').insert(stripOptional(row)).select('id').single())
-  }
+  const { data, error } = await writeArticle(row, fields =>
+    db.from('articles').insert(fields).select('id').single()
+  )
 
   if (error || !data) {
     if (isUniqueViolation(error)) throw new SlugConflictError()
@@ -313,26 +324,18 @@ export async function updateAdminArticle(
     featured_image: payload.featuredImage || null,
     featured_image_meta: payload.featuredImageMeta || null,
     author_id:      payload.authorId || null,
-    status:         payload.status,
     article_type:   payload.articleType,
     featured:       payload.featured,
     reading_time:   payload.readingTime,
-    // Stamp published_at on first publish, or when explicitly republishing;
-    // otherwise keep the original date.
-    published_at:
-      payload.status === 'published' && (payload.republish || !existingPublishedAt)
-        ? new Date().toISOString()
-        : existingPublishedAt,
-    scheduled_at:   payload.status === 'scheduled' ? (payload.scheduledAt || null) : null,
-    expire_at:      payload.expireAt || null,
+    ...publicationFields(payload, existingPublishedAt),
   }
 
-  let { error }: { error: any } = await db.from('articles').update(row).eq('id', id)
-
-  // Retry without the optional columns if their migrations aren't applied yet.
-  if (error && isMissingOptionalColumn(error)) {
-    ({ error } = await db.from('articles').update(stripOptional(row)).eq('id', id))
-  }
+  const { data, error } = await writeArticle(row, fields => {
+    let query = db.from('articles').update(fields).eq('id', id)
+    // A concurrent editor or cron job can change status after the API read.
+    if (payload.autosave) query = query.eq('status', payload.status)
+    return query.select('id').single()
+  })
 
   if (error) {
     if (isUniqueViolation(error)) throw new SlugConflictError()
@@ -340,6 +343,7 @@ export async function updateAdminArticle(
     return false
   }
 
+  if (!data) return false
   await enforceSingleFeatured(db, 'articles', id, payload.featured)
   await syncRelations(db, id, payload.categoryIds, payload.tagIds)
   return true
@@ -364,11 +368,19 @@ export async function deleteAdminArticle(id: string): Promise<boolean> {
 export async function bulkUpdateStatus(ids: string[], status: ArticleStatus): Promise<boolean> {
   if (ids.length === 0) return true
   const db = supabaseAdmin()
-  const { error } = await db.from('articles').update({ status }).in('id', ids)
+  if (status === 'scheduled') return false
+  const changes = { status, scheduled_at: null }
+  const { error } = await writeArticle(changes, fields => {
+    const query = db.from('articles').update(fields).in('id', ids)
+    return status === 'published' ? query.not('published_at', 'is', null) : query
+  })
   if (error) { console.error('bulkUpdateStatus error:', error); return false }
-  // First-time publish: stamp published_at only where it's still null.
   if (status === 'published') {
-    await db.from('articles').update({ published_at: new Date().toISOString() }).in('id', ids).is('published_at', null)
+    // Stamp first publication in the same write that makes those rows public.
+    const first = await writeArticle({ ...changes, published_at: new Date().toISOString() }, fields =>
+      db.from('articles').update(fields).in('id', ids).is('published_at', null)
+    )
+    if (first.error) { console.error('bulk publish error:', first.error); return false }
   }
   return true
 }

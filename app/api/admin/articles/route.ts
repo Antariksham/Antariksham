@@ -5,6 +5,7 @@ import {
   deleteAdminArticle,
   getAdminArticleById,
 } from '@/modules/admin/services/adminArticles'
+import { isArticleStatus, validateSchedule } from '@/modules/admin/scheduling/scheduling'
 import { readingTime } from '@/lib/utils'
 import { SlugConflictError } from '@/modules/admin/services/adminErrors'
 import { getAdminUser } from '@/modules/admin/services/getAdminUser'
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const payload = buildPayload(body)
+    const payload = buildPayload(body, false)
 
     const invalid = validateArticle(payload)
     if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
@@ -43,14 +44,18 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body    = await request.json()
-    const payload = buildPayload(body)
+    if (!isArticleStatus(body.status)) return NextResponse.json({ error: 'Invalid article status.' }, { status: 400 })
+    const payload = buildPayload(body, body.autosave === true)
 
     const invalid = validateArticle(payload)
     if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
 
-    // Fetch existing publishedAt so we don't overwrite it
     const existing = await getAdminArticleById(id)
-    const ok = await updateAdminArticle(id, payload, existing?.publishedAt ?? null)
+    if (!existing) return NextResponse.json({ error: 'Could not load this article.' }, { status: 404 })
+    if (payload.autosave && existing.status !== payload.status) {
+      return NextResponse.json({ error: 'Article status changed. Reload before editing.' }, { status: 409 })
+    }
+    const ok = await updateAdminArticle(id, payload, existing.publishedAt)
 
     if (!ok) return NextResponse.json({ error: 'Failed to update article' }, { status: 500 })
     return NextResponse.json({ success: true })
@@ -88,10 +93,15 @@ function validateArticle(payload: ReturnType<typeof buildPayload>): string | nul
   if (!payload.title)   return 'Title is required.'
   if (!payload.slug)    return 'Slug is required.'
   if (!payload.content) return 'Content is required.'
+  if (!isArticleStatus(payload.status)) return 'Invalid article status.'
+  if (!payload.autosave) {
+    const issue = validateSchedule(payload).find(i => i.level === 'error')
+    if (issue) return issue.message
+  }
   return null
 }
 
-function buildPayload(body: any) {
+function buildPayload(body: any, autosave: boolean) {
   return {
     title:         String(body.title        || '').trim(),
     slug:          String(body.slug         || '').trim(),
@@ -100,7 +110,8 @@ function buildPayload(body: any) {
     featuredImage: body.featuredImage || null,
     featuredImageMeta: body.featuredImageMeta && typeof body.featuredImageMeta === 'object' ? body.featuredImageMeta : null,
     authorId:      body.authorId      || null,
-    status:        body.status        || 'draft',
+    status:        body.status ?? 'draft',
+    autosave,
     articleType:   body.articleType   || 'explainer',
     featured:      Boolean(body.featured),
     readingTime:   readingTime(body.content || ''),

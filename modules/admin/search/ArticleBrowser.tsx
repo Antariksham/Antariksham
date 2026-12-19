@@ -7,6 +7,7 @@ import {
   Search, SlidersHorizontal, X, Star, Download,
   CheckCircle, Clock, Archive, Trash2, Bookmark, Save, Loader2,
 } from 'lucide-react'
+import { ARTICLE_STATUS_COLOR } from '@/modules/admin/scheduling/scheduling'
 import { formatDate } from '@/lib/utils'
 import { toCsv, type SearchableArticle, type SortKey, type SortDir } from './articleSearch'
 import { loadSavedFilters, saveFilter, removeSavedFilter, type SavedFilter } from './savedFilters'
@@ -14,9 +15,6 @@ import type { ArticleStatus, ArticleType } from '@/types/article'
 
 interface Opt { id: string; name: string }
 
-const STATUS_COLOR: Record<string, string> = {
-  published: 'var(--green)', draft: 'var(--gold)', archived: 'rgba(var(--ink),0.7)', scheduled: 'var(--purple)',
-}
 const SORTS: { key: SortKey; label: string }[] = [
   { key: 'updated', label: 'Updated' }, { key: 'published', label: 'Published' },
   { key: 'title', label: 'Title' }, { key: 'views', label: 'Views' }, { key: 'reading', label: 'Read time' },
@@ -343,13 +341,13 @@ export function ArticleBrowser({ perPage }: { perPage: number }) {
                 </div>
                 <div className="ab-meta">
                   {a.authorName && <span>{a.authorName}</span>}
-                  <span>{a.publishedAt ? formatDate(a.publishedAt) : 'Unpublished'}</span>
+                  {a.status === 'published' && a.publishedAt && <span>{formatDate(a.publishedAt)}</span>}
                   {a.categories[0] && <span style={{ color: 'var(--accent)' }}>{a.categories[0]}</span>}
                   {a.readingTime > 0 && <span>{a.readingTime}m</span>}
                 </div>
               </div>
               <span className="ab-type">{a.articleType.replace('-', ' ')}</span>
-              <span style={{ color: STATUS_COLOR[a.status] || 'inherit' }}>{a.status}</span>
+              <span style={{ color: ARTICLE_STATUS_COLOR[a.status] || 'inherit' }}>{a.status}</span>
               <span className="ab-views">{a.views.toLocaleString()}</span>
               <Link className="ab-edit" href={`/admin/articles/${a.id}`}>Edit</Link>
             </div>

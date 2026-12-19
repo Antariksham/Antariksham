@@ -25,6 +25,7 @@ import { useAutosave, AutosaveSkip } from '@/modules/admin/editor/useAutosave'
 import { SaveStatus } from '@/modules/admin/editor/SaveStatus'
 import { validateArticle } from '@/modules/admin/publish/validation'
 import { PublishChecklist } from '@/modules/admin/publish/PublishChecklist'
+import { ARTICLE_STATUS_COLOR } from '@/modules/admin/scheduling/scheduling'
 import { PublishingScheduler } from '@/modules/admin/scheduling/PublishingScheduler'
 import { ScoreMeter } from '@/modules/admin/publish/ScoreMeter'
 import { SeoWorkspace } from '@/modules/admin/seo/SeoWorkspace'
@@ -192,20 +193,16 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
     featured:      form.featured,
     categoryIds:   form.categoryIds,
     tagIds:        form.tagIds,
-    // Preserve scheduling on autosave (otherwise a content edit would wipe it).
-    scheduledAt:   form.scheduledAt,
-    expireAt:      form.expireAt,
   }), [
     form.title, form.slug, form.excerpt, form.content, form.featuredImage, form.featuredImageMeta,
     form.authorId, form.status, form.articleType, form.featured,
-    form.categoryIds, form.tagIds, form.scheduledAt, form.expireAt,
+    form.categoryIds, form.tagIds,
   ])
 
   const draftKey = `antariksham:draft:article:${mode === 'edit' && article ? article.id : 'new'}`
 
   // Server persistence only in edit mode; a new article keeps a local backup
-  // until its first manual save. Autosave never changes the publish state — it
-  // sends the article's current status, and the API preserves published_at.
+  // until its first manual save. The API treats the status as an autosave precondition.
   const serverSave = useMemo(() => {
     if (mode !== 'edit' || !article) return undefined
     return async (data: typeof snapshot) => {
@@ -213,17 +210,20 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
       const res = await fetch(`/api/admin/articles?id=${article.id}`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ ...data, featuredImage: data.featuredImage || null, authorId: data.authorId || null }),
+        body:    JSON.stringify({ ...data, autosave: true, featuredImage: data.featuredImage || null, authorId: data.authorId || null }),
       })
       if (!res.ok) throw new Error('save failed')
     }
   }, [mode, article])
 
-  const autosave = useAutosave({ storageKey: draftKey, data: snapshot, save: serverSave })
+  const autosave = useAutosave({ storageKey: draftKey, data: snapshot, save: serverSave, enabled: !saving })
+  const busy = saving || autosave.state === 'saving'
 
   function handleRestoreDraft() {
     const restored = autosave.restore()
-    if (restored) setForm(f => ({ ...f, ...restored }))
+    if (restored) setForm(f => ({
+      ...f, ...restored, status: f.status, scheduledAt: f.scheduledAt, expireAt: f.expireAt,
+    }))
   }
 
   // Auto-generate slug from title
@@ -302,7 +302,8 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
         : saveStatus === 'scheduled' ? 'Scheduled!'
         : saveStatus === 'archived' ? 'Archived.'
         : 'Saved as draft.')
-      autosave.markSaved()
+      setForm(f => ({ ...f, status: saveStatus, scheduledAt: payload.scheduledAt }))
+      autosave.markSaved({ ...snapshot, status: saveStatus })
 
       if (mode === 'new') {
         // Redirect to edit page after create
@@ -498,22 +499,22 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <button
               onClick={() => handleSave('published')}
-              disabled={saving || !validation.canPublish}
+              disabled={busy || !validation.canPublish}
               title={!validation.canPublish ? `Resolve ${validation.failCount} required check${validation.failCount === 1 ? '' : 's'} first` : undefined}
-              style={btnStyle({ primary: true, disabled: saving || !validation.canPublish })}
+              style={btnStyle({ primary: true, disabled: busy || !validation.canPublish })}
             >
               <Globe size={12} />
-              {saving ? 'Publishing…' : 'Publish'}
+              {saving ? 'Saving…' : form.status === 'published' ? 'Update published article' : 'Publish'}
             </button>
             <button
               onClick={() => handleSave('draft')}
-              disabled={saving}
-              style={btnStyle({ disabled: saving })}
+              disabled={busy}
+              style={btnStyle({ disabled: busy })}
             >
               <Save size={12} />
               Save as Draft
             </button>
-            {mode === 'edit' && article?.slug && (
+            {mode === 'edit' && form.status === 'published' && article?.slug && (
               <a
                 href={`/article/${article.slug}`}
                 target="_blank"
@@ -534,9 +535,7 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
             <span style={{
               marginLeft: '6px', fontFamily: 'var(--font-mono)', fontSize: '13px',
               letterSpacing: '0.1em', textTransform: 'uppercase',
-              color: form.status === 'published' ? 'var(--green)'
-                   : form.status === 'draft'     ? 'var(--gold)'
-                   : 'rgba(var(--ink),0.62)',
+              color: ARTICLE_STATUS_COLOR[form.status],
             }}>
               {form.status}
             </span>
@@ -549,7 +548,7 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
               publishedAt={article?.publishedAt ?? null}
               scheduledAt={form.scheduledAt}
               expireAt={form.expireAt}
-              saving={saving}
+              saving={busy}
               canPublish={validation.canPublish}
               onChangeSchedule={iso => setForm(f => ({ ...f, scheduledAt: iso }))}
               onChangeExpire={iso => setForm(f => ({ ...f, expireAt: iso }))}
