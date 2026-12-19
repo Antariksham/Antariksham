@@ -42,6 +42,13 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+ESLint 9.39.5 works with the existing Next.js 15 Core Web Vitals rules.
+The lockfile now resolves cross-spawn 7.1.2 and Sucrase 3.35.1. Sucrase
+uses tinyglobby, removing the old glob dependency from Tailwind's toolchain.
+After a clean install both `npm audit` and `npm audit --omit=dev` reported
+zero findings, down from 17 in the full audit. No forced upgrades or new
+overrides were needed.
+
 The media library loads Cloudinary's official Upload Widget with Next Script.
 The admin signing route and server action still authorize uploads and store
 image metadata. Removing the next-cloudinary wrapper also removed its
@@ -2141,13 +2148,15 @@ the equity is real and dropping it is a permanent loss.
 
 ## 10. Remaining work / roadmap
 
-Review the 17 development dependency findings from the full npm audit,
-starting with cross-spawn via ESLint and Tailwind. Recheck lint, generated
-CSS, tests and the production build after updating the tooling.
+ESLint 9 is the newest major supported by eslint-config-next 15.5.31,
+and its upstream support has ended. Move to a supported ESLint release
+with a compatible Next.js config. When replacing `next lint`, preserve
+the source directories in `next.config.js` and run lint explicitly in CI
+before upgrading to Next.js 16.
+
 Verify a real signed upload in a staging Cloudinary account and confirm
 thumbnail delivery and metadata editing. Revisit the PostCSS
-override when Next.js updates its pin. Migrate from `next lint` to the
-ESLint CLI before upgrading to Next.js 16.
+override when Next.js updates its pin.
 
 The one-way light time is a geometric estimate. Precise radio navigation
 would require accounting for endpoint motion during signal travel.
