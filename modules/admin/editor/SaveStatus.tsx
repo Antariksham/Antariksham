@@ -24,7 +24,7 @@ export function SaveStatus({ state, lastSavedAt }: { state: SaveState; lastSaved
   }, [])
 
   let icon = <Circle size={11} />
-  let text = 'Draft'
+  let text = 'No unsaved changes'
   let color = 'rgba(var(--ink),0.55)'
 
   switch (state) {
@@ -39,7 +39,7 @@ export function SaveStatus({ state, lastSavedAt }: { state: SaveState; lastSaved
     case 'error':
       icon = <AlertTriangle size={11} />; text = 'Save failed — saved locally'; color = 'var(--red)'; break
     default:
-      icon = <Circle size={9} />; text = lastSavedAt ? `Saved ${relTime(lastSavedAt)}` : 'Draft'; color = 'rgba(var(--ink),0.55)'
+      icon = <Circle size={9} />; text = lastSavedAt ? `Saved ${relTime(lastSavedAt)}` : 'No unsaved changes'; color = 'rgba(var(--ink),0.55)'
   }
 
   return (

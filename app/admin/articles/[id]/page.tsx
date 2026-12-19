@@ -1,6 +1,7 @@
 import Link                                  from 'next/link'
 import { notFound }                          from 'next/navigation'
 import { getAdminArticleById, getFormOptions } from '@/modules/admin/services/adminArticles'
+import { ARTICLE_STATUS_COLOR } from '@/modules/admin/scheduling/scheduling'
 import { ArticleForm }                       from '@/modules/admin/components/ArticleForm'
 import { formatDate }                        from '@/lib/utils'
 import { ChevronLeft, Eye }                  from 'lucide-react'
@@ -10,10 +11,10 @@ export const revalidate = 0
 export default async function EditArticlePage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
   const [article, { categories, tags, authors }] = await Promise.all([
-    getAdminArticleById(params.id),
+    getAdminArticleById((await params).id),
     getFormOptions(),
   ])
 
@@ -53,9 +54,9 @@ export default async function EditArticlePage({
           <span style={{
             fontFamily: 'var(--font-mono)', fontSize: '13px', letterSpacing: '0.15em',
             textTransform: 'uppercase', padding: '4px 10px', borderRadius: '4px',
-            background: article.status === 'published' ? 'rgba(46,204,113,0.1)' : 'rgba(243,156,18,0.1)',
-            color:      article.status === 'published' ? 'var(--green)'         : 'var(--gold)',
-            border:     `1px solid ${article.status === 'published' ? 'rgba(46,204,113,0.25)' : 'rgba(243,156,18,0.25)'}`,
+            background: 'var(--surface)',
+            color: ARTICLE_STATUS_COLOR[article.status],
+            border: '1px solid currentColor',
           }}>
             {article.status}
           </span>
@@ -85,7 +86,7 @@ export default async function EditArticlePage({
       </div>
 
       {/* ── Meta row ─────────────────────────────── */}
-      {article.publishedAt && (
+      {article.status === 'published' && article.publishedAt && (
         <div style={{ marginBottom: '24px' }}>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'rgba(var(--ink),0.78)', letterSpacing: '0.06em' }}>
             Published {formatDate(article.publishedAt)} · {article.readingTime} min read
@@ -95,6 +96,7 @@ export default async function EditArticlePage({
 
       {/* ── Form ─────────────────────────────────── */}
       <ArticleForm
+        key={article.id}
         mode="edit"
         article={article}
         categories={categories}

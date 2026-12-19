@@ -6,6 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  articleStatusLabel, isArticleStatus, publicationFields,
   toLocalInput, fromLocalInput, humanizeMs, scheduleView, validateSchedule,
   dueForPublish, dueForExpiry, type SchedRow,
 } from './scheduling.ts'
@@ -69,4 +70,39 @@ test('dueForPublish / dueForExpiry: cron selection', () => {
   ]
   assert.deepEqual(dueForPublish(rows, NOW), ['a'])
   assert.deepEqual(dueForExpiry(rows, NOW), ['c'])
+})
+
+test('dashboard labels keep all article states distinct and reject unknown statuses', () => {
+  const statuses = ['draft', 'published', 'scheduled', 'archived'] as const
+  assert.deepEqual(statuses.map(articleStatusLabel), ['Draft', 'Published', 'Scheduled', 'Archived'])
+  for (const status of statuses) assert.ok(isArticleStatus(status))
+  for (const bad of ['live', 'toString', 'constructor', null, ['published']]) assert.ok(!isArticleStatus(bad))
+})
+
+test('an autosave writes no publication fields, even for an old published or scheduled snapshot', () => {
+  for (const status of ['draft', 'scheduled', 'published', 'archived'] as const) {
+    assert.deepEqual(publicationFields({ status, autosave: true, republish: true, scheduledAt: 'old' }, null), {})
+  }
+})
+
+test('only first publication and explicit republish stamp a new publication time', () => {
+  const first = iso('2026-04-01')
+  const now = iso('2026-06-01')
+  assert.equal(publicationFields({ status: 'published' }, null, now).published_at, now)
+  assert.equal(publicationFields({ status: 'published' }, first, now).published_at, first)
+  assert.equal(publicationFields({ status: 'published', republish: true }, first, now).published_at, now)
+  for (const status of ['draft', 'archived', 'published'] as const) {
+    const fields = publicationFields({ status, scheduledAt: now }, first)
+    assert.equal(fields.scheduled_at, null)
+    assert.equal(fields.published_at, first)
+  }
+  assert.equal(publicationFields({ status: 'scheduled', scheduledAt: now }, first).scheduled_at, now)
+})
+
+test('invalid schedule dates are flagged and expired articles can be restored to draft', () => {
+  const input = { status: 'scheduled' as const, scheduledAt: 'invalid', expireAt: null }
+  assert.match(scheduleView({ ...input, publishedAt: null }, NOW).label, /Missing/)
+  assert.ok(validateSchedule(input, NOW).length)
+  assert.ok(validateSchedule({ status: 'published', scheduledAt: null, expireAt: 'invalid' }, NOW).length)
+  assert.deepEqual(validateSchedule({ status: 'draft', scheduledAt: null, expireAt: iso('2025-01-01') }, NOW), [])
 })

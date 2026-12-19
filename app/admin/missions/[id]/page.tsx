@@ -7,9 +7,9 @@ import { ChevronLeft, Globe }                        from 'lucide-react'
 
 export const revalidate = 0
 
-export default async function EditMissionPage({ params }: { params: { id: string } }) {
+export default async function EditMissionPage({ params }: { params: Promise<{ id: string }> }) {
   const [mission, agencies] = await Promise.all([
-    getAdminMissionById(params.id),
+    getAdminMissionById((await params).id),
     getAgencyOptions(),
   ])
 

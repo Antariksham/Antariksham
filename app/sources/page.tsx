@@ -69,9 +69,10 @@ const SOURCES: { category: string; items: SourceEntry[] }[] = [
     category: 'Live Data APIs',
     items: [
       { name: 'NASA Science APOD',     url: apiConfig.nasa.apod, description: 'Provides the Astronomy Picture of the Day, the archive and astronomers’ explanations.', type: 'api' },
-      { name: 'NASA JPL Horizons',      url: 'https://ssd.jpl.nasa.gov/horizons/',    description: 'Provides real-time ephemeris data for our Deep Space Tracker — Voyager 1, Voyager 2, Parker Solar Probe, Europa Clipper, and Lucy.', type: 'api' },
+      { name: 'NASA JPL Horizons',      url: 'https://ssd.jpl.nasa.gov/horizons/',    description: 'Provides positions and velocities for Earth and seven spacecraft. We calculate Earth distance from their positions at the same time and estimate one-way light time in vacuum.', type: 'api' },
       { name: 'Launch Library 2',       url: 'https://thespacedevs.com/llapi',        description: 'Powers our Launch Tracker with upcoming and recent launch data across all agencies and providers.', type: 'api' },
-      { name: 'Where the ISS At?',      url: 'https://wheretheiss.at',               description: 'Provides real-time ISS position coordinates for our ISS Tracker, updated every 5 seconds.', type: 'api' },
+      { name: 'CelesTrak', url: 'https://celestrak.org/', description: 'Orbital elements used to calculate the position of the International Space Station every five seconds.', type: 'api' },
+      { name: 'People in Space', url: apiConfig.iss.crewSource, description: 'Community-maintained roster by Corquaid. The tracker shows only people listed aboard the ISS. Crew changes may take time to appear.', type: 'api' },
     ],
   },
   {
@@ -171,7 +172,7 @@ export default function SourcesPage() {
           We do not treat other news websites as primary sources. We go directly to agency announcements, mission pages, official press conferences, and peer-reviewed papers. When we cannot verify a claim through a primary source, we either omit it or clearly label it as unverified.
         </p>
         <p style={prose}>
-          Our live data systems — ISS tracking, Deep Space telemetry, launch countdowns, NASA APOD — pull directly from official APIs maintained by NASA, JPL, and The Space Devs. When any API is temporarily unavailable, we display the last verified data rather than blank pages or fabricated estimates.
+          NASA, JPL and The Space Devs provide astronomy, spacecraft and launch data. Our ISS tracker calculates the station’s position from CelesTrak orbital elements. It checks the community-maintained People in Space roster separately and labels cached crew lists when a refresh fails.
         </p>
 
         <hr style={divider} />

@@ -1,77 +1,62 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { readIssSpeed, readProbeStatus } from '../services/statusStrip'
 
-interface StripData {
-  issSpeed:        string
-  voyagerDistance: string
-  voyagerStatus:   string
-}
+// An unresponsive feed must not hold up the other card or overlap its next poll.
+function useFeed<T>(url: string, read: (payload: unknown) => T | null) {
+  const [value, setValue] = useState<T | null>(null)
 
-const FALLBACK: StripData = {
-  issSpeed:        '27,600 km/h',
-  voyagerDistance: '23.6 billion km',
-  voyagerStatus:   'Interstellar · 46 yrs',
+  useEffect(() => {
+    let disposed = false
+    let controller: AbortController
+    let next: ReturnType<typeof setTimeout>
+
+    async function refresh() {
+      controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 15_000)
+      try {
+        const response = await fetch(url, { signal: controller.signal })
+        const data = response.ok ? read(await response.json()) : null
+        if (!disposed) setValue(data)
+      } catch {
+        if (!disposed) setValue(null)
+      } finally {
+        clearTimeout(timeout)
+        if (!disposed) next = setTimeout(refresh, 30_000)
+      }
+    }
+
+    refresh()
+    return () => {
+      disposed = true
+      controller.abort()
+      clearTimeout(next)
+    }
+  }, [url, read])
+
+  return value
 }
 
 export function StatusStrip() {
-  const [data, setData] = useState<StripData>(FALLBACK)
-  const fetchRef        = useRef<() => void>()
-
-  fetchRef.current = async () => {
-    try {
-      const [issRes, dsRes] = await Promise.allSettled([
-        fetch('/api/iss'),
-        fetch('/api/deep-space'),
-      ])
-
-      const next = { ...FALLBACK }
-
-      if (issRes.status === 'fulfilled' && issRes.value.ok) {
-        const iss = await issRes.value.json()
-        if (iss?.velocity) {
-          next.issSpeed = `${Math.round(iss.velocity).toLocaleString()} km/h`
-        }
-      }
-
-      if (dsRes.status === 'fulfilled' && dsRes.value.ok) {
-        const ds = await dsRes.value.json()
-        const v1 = Array.isArray(ds) ? ds.find((p: any) => p.id === 'voyager-1') : null
-        if (v1?.distanceFromSun) {
-          const au  = parseFloat(v1.distanceFromSun)
-          const bkm = (au * 149597870.7 / 1e9).toFixed(1)
-          next.voyagerDistance = `${bkm} billion km`
-          next.voyagerStatus   = v1.velocity
-            ? `Interstellar · ${Math.round(v1.velocity)} km/s`
-            : 'Interstellar · 46 yrs'
-        }
-      }
-
-      setData(next)
-    } catch { /* keep fallback */ }
-  }
-
-  useEffect(() => {
-    fetchRef.current?.()
-    const id = setInterval(() => fetchRef.current?.(), 30_000)
-    return () => clearInterval(id)
-  }, [])
+  const issSpeed = useFeed('/api/iss?only=position', readIssSpeed)
+  const space = useFeed('/api/deep-space', readProbeStatus)
 
   const items = [
     {
       icon:      '🛸',
-      label:     'ISS Position',
-      value:     data.issSpeed,
-      sub:       '● Live tracking',
-      subColor:  '#2ecc71',
-      href:      '/live/iss-tracker',   // ← fixed: was missing
+      label:     'ISS Speed',
+      value:     issSpeed ?? 'Open tracker',
+      sub:       issSpeed
+        ? <><span aria-hidden="true" style={{ color: 'var(--green)' }}>●</span> Live tracking</>
+        : 'Space station',
+      href:      '/live/iss-tracker',
     },
     {
       icon:      '🚀',
       label:     'Next Launch',
       value:     'View Schedule',
       sub:       'Launch Library 2',
-      subColor:  'rgba(var(--ink),0.6)',
       href:      '/live/launches',
     },
     {
@@ -79,23 +64,20 @@ export function StatusStrip() {
       label:     'NASA APOD',
       value:     "Today's Image",
       sub:       'Updated daily',
-      subColor:  'rgba(var(--ink),0.6)',
       href:      '/live/apod',
     },
     {
       icon:      '🛰️',
       label:     'Voyager 1',
-      value:     data.voyagerDistance,
-      sub:       data.voyagerStatus,
-      subColor:  'rgba(var(--ink),0.6)',
+      value:     space?.voyager?.value ?? 'Open tracker',
+      sub:       space?.voyager?.sub ?? 'Interstellar mission',
       href:      '/live/deep-space/voyager-1',
     },
     {
       icon:      '🌍',
       label:     'Deep Space',
-      value:     '5 Probes',
-      sub:       'Live telemetry',
-      subColor:  'rgba(var(--ink),0.6)',
+      value:     space?.count ?? 'Open tracker',
+      sub:       'Mission tracking',
       href:      '/live/deep-space',
     },
   ]
@@ -119,7 +101,7 @@ export function StatusStrip() {
               <div style={{ fontFamily: 'var(--font-sans)', fontSize: '16px', fontWeight: 500, color: 'var(--white)', marginBottom: '2px' }}>
                 {item.value}
               </div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: item.subColor }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--dim)' }}>
                 {item.sub}
               </div>
             </div>

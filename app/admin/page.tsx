@@ -1,8 +1,9 @@
 import Link               from 'next/link'
+import { ARTICLE_STATUS_COLOR, articleStatusLabel } from '@/modules/admin/scheduling/scheduling'
 import { getAdminStats } from '@/modules/admin/services/getAdminStats'
 import { formatDate }    from '@/lib/utils'
 import {
-  FileText, Rocket, Eye, Star,
+  FileText, Rocket, Eye, Star, CalendarClock, Archive,
   PenSquare, Plus, CheckCircle, Clock,
 } from 'lucide-react'
 
@@ -35,6 +36,8 @@ export default async function AdminDashboard() {
         <StatCard icon={<FileText size={14} />}    label="Total Articles"  value={stats.totalArticles}     color="var(--accent)" />
         <StatCard icon={<CheckCircle size={14} />} label="Published"       value={stats.publishedArticles} color="var(--green)"  />
         <StatCard icon={<Clock size={14} />}       label="Drafts"          value={stats.draftArticles}     color="var(--gold)"   />
+        <StatCard icon={<CalendarClock size={14} />} label="Scheduled" value={stats.scheduledArticles} color={ARTICLE_STATUS_COLOR.scheduled} />
+        <StatCard icon={<Archive size={14} />} label="Archived" value={stats.archivedArticles} color={ARTICLE_STATUS_COLOR.archived} />
         <StatCard icon={<Star size={14} />}        label="Featured"        value={stats.featuredArticles}  color="var(--purple)" />
         <StatCard icon={<Rocket size={14} />}      label="Total Missions"  value={stats.totalMissions}     color="var(--accent)" />
         <StatCard icon={<Rocket size={14} />}      label="Active Missions" value={stats.activeMissions}    color="var(--green)"  />
@@ -88,7 +91,7 @@ export default async function AdminDashboard() {
                   height:       '6px',
                   borderRadius: '50%',
                   flexShrink:   0,
-                  background:   article.status === 'published' ? 'var(--green)' : 'var(--gold)',
+                  background:   ARTICLE_STATUS_COLOR[article.status],
                   boxShadow:    article.status === 'published' ? '0 0 6px var(--green)' : 'none',
                 }} />
 
@@ -100,7 +103,7 @@ export default async function AdminDashboard() {
                   <p style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'rgba(var(--ink),0.78)', margin: '3px 0 0', letterSpacing: '0.05em' }}>
                     {article.status === 'published' && article.publishedAt
                       ? `Published ${formatDate(article.publishedAt)}`
-                      : 'Draft — unpublished'}
+                      : articleStatusLabel(article.status)}
                   </p>
                 </div>
 

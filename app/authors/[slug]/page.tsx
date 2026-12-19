@@ -7,6 +7,9 @@ import { ogCardPath } from '@/modules/seo/socialMeta'
 import { timeAgo } from '@/lib/utils'
 import { SmartImage, CARD_IMAGE_SIZES, CARD_IMAGE_W, CARD_IMAGE_H } from '@/components/ui/SmartImage'
 
+// Public English pages use the root layout's default language and navigation.
+// Keep ISR independent of request headers, including slugs added after build.
+export const dynamic = 'force-static'
 export const revalidate = 300
 
 export async function generateStaticParams() {
@@ -15,9 +18,9 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ): Promise<Metadata> {
-  const author = await getAuthorBySlug(params.slug)
+  const author = await getAuthorBySlug((await params).slug)
   if (!author) return { title: 'Author Not Found' }
   return buildPageMetadata({
     path:        `/authors/${author.slug}`,
@@ -36,9 +39,9 @@ function initials(name: string) {
 }
 
 export default async function AuthorProfilePage(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const author = await getAuthorBySlug(params.slug)
+  const author = await getAuthorBySlug((await params).slug)
   if (!author) notFound()
 
   const { articles, total } = await getArticles({ authorId: author.id, perPage: 24 })

@@ -42,6 +42,72 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+ESLint 9.39.5 works with the existing Next.js 15 Core Web Vitals rules.
+The lockfile now resolves cross-spawn 7.1.2 and Sucrase 3.35.1. Sucrase
+uses tinyglobby, removing the old glob dependency from Tailwind's toolchain.
+After a clean install both `npm audit` and `npm audit --omit=dev` reported
+zero findings, down from 17 in the full audit. No forced upgrades or new
+overrides were needed.
+
+The media library loads Cloudinary's official Upload Widget with Next Script.
+The admin signing route and server action still authorize uploads and store
+image metadata. Removing the next-cloudinary wrapper also removed its
+URL loader and Zod. Article and Learn equations use KaTeX 0.19.1 and its
+bundled types. A clean install reported zero production findings with
+`npm audit --omit=dev`.
+
+Next.js and eslint-config-next are on 15.5.31. Server components, metadata
+and route handlers await route parameters, search parameters, headers and
+cookies. The Supabase server client factory is async. Public English author
+and topic pages explicitly use static rendering with revalidation so the
+root layout can use its default public navigation and language even when a
+slug first appears after the build. The global error page keeps a plain
+home link to recover when the router cannot render.
+
+Next.js pins PostCSS 8.4.31. An npm override scoped to Next.js uses the
+project's PostCSS version (8.5.35 in the lockfile).
+
+The admin dashboard counts and labels drafts, published, scheduled and
+archived articles separately. The editor applies the saved status immediately.
+Content autosaves cannot modify status, publication date, schedule or expiry.
+Both the API and the database update filter check the expected status on
+autosave, so a delayed save cannot undo publication or a cron transition.
+Manual saves validate scheduling dates. Bulk actions can publish, archive
+or return stories to draft. Only the editor can schedule publication.
+
+The Deep Space tracker and detail pages share `MissionArtwork`. Direct NASA
+and ESA assets are registered in `modules/deepspace/services/artwork.ts`.
+Lucy uses matching mission artwork from the NASA gallery. A failed image
+leaves a satellite icon. OSIRIS-REx and Webb have artwork only and do not
+contribute to the seven-probe count.
+
+The Deep Space tracker requests Sun-centred JPL Horizons state vectors for
+Earth (399) and seven spacecraft at a common UT epoch. The Earth range is
+the length of the difference between position vectors. One-way light time
+is the geometric range divided by 299,792.458 km/s, with both endpoints
+held at that epoch. Speed is relative to the Sun. The cards show snapshots
+without extrapolating distance from speed. Each probe has its own
+`liveData` flag and `lastUpdated` epoch. The dated May 2026 reference
+estimates are shared between SSR and API failures. Requests run serially
+within a 12-second budget. CDN caching is one hour for complete results
+and five minutes if any estimate was used.
+
+The ISS tracker loads crew and orbit independently. `/api/iss` still returns
+both. Use `?only=position` for the five-second tracker and homepage speed,
+and `?only=crew` for the five-minute roster poll. The crew service reads the
+community-maintained People in Space dataset and selects only `iss: true`.
+Each warm instance caches the last successful check for an hour. Failed
+refreshes back off for five minutes. A saved list is labelled stale and
+expires 24 hours after its last successful check. A cold instance without a
+valid list returns an unavailable state. `crewCheckedAt` records the time our
+server read the source, not the time an astronaut arrived or departed.
+
+The homepage status strip reads ISS speed from `position.velocity` (km/h)
+and the probe roster from `probes`. Voyager 1 shows distance from the Sun
+in billion km. Only confirmed Horizons data includes velocity. Fallback
+distances are labelled estimates. Each feed refreshes independently, with
+tracker links in place of unavailable readings.
+
 [Database deployment](docs/database-deploy.md) validates new SQL in
 `supabase/changes/` and guards deployment from main. Legacy migrations stay frozen.
 
@@ -297,7 +363,7 @@ env vars are absent — unrelated to app code).
 - ✅ **Learn thumbnails** + generated covers (`LearnThumb`) + a full **admin Learn
   CMS** (`/admin/learn`).
 - ✅ **Deep Space page** rebuilt as a data-driven replica of `deep-space.html`
-  with **live-incrementing counters** and 7 probes.
+  with 7 probes and time-stamped distance snapshots.
 - ✅ **Original "black" design preserved** (see §8).
 - ✅ **`/lunar-sim` (SHIPPED — indexed, linked from `/live` hub + footer
   Intelligence, OG/canonical/JSON-LD in place)** — Lunar Landing Simulator:
@@ -700,7 +766,7 @@ env vars are absent — unrelated to app code).
     query now spans both, the count says *all buckets*, and each result card
     carries a bucket badge. Tabs still scope browsing.
   - **Cloudinary asked for nothing** and left assets titled after the phone's
-    filename. `<CldUploadWidget>` is a third-party iframe that hands the file
+    filename. The Cloudinary Upload Widget is a third-party iframe that hands the file
     over only after it lands, so metadata is collected immediately afterwards:
     `PATCH /api/admin/media/<id>` plus `MediaMetadataDialog`, sharing
     `MediaMetaFields` with the Supabase dialog so the two providers cannot drift.
@@ -777,7 +843,7 @@ env vars are absent — unrelated to app code).
   `modules/admin/media/` (thin `MediaLibrary` shell + shared `MediaGrid` +
   per-provider panels). The Supabase tab is unchanged (lists Storage buckets
   directly); a **Cloudinary** tab (delivery-optimized AVIF/WebP) was added with
-  signed uploads via `<CldUploadWidget>` + `actions/cloudinary-media.ts` +
+  signed uploads via the Cloudinary Upload Widget + `actions/cloudinary-media.ts` +
   `app/api/admin/cloudinary/sign`. A new `media_assets` table
   (`supabase/migrations/20260720130000_media_assets.sql`) tracks non-Storage
   providers (the enum reserves an `r2` slot for a future Cloudflare R2 tier).
@@ -1865,23 +1931,30 @@ the plan, and the polish items in §10.
   constructor only needs them to exist, and the build then exits 0 instead of
   hitting the rule-8 `supabaseUrl is required` error. The SSR data fetches log
   `ENOTFOUND placeholder.supabase.co` and fall back; that is expected noise.
+- **After framework upgrades**, run `npm start` against a test database.
+  Build with no authors, then add a test author and open `/authors/<slug>`
+  twice. Check for HTTP 200 on both the first render and the cached response,
+  the author's name, public navigation, `lang="en"` and the canonical URL.
+  Check a prebuilt route such as `/explore/topics/mars` too. A development
+  server can hide a production-only error from reading request headers
+  during static rendering.
 
 ---
 
 ## 4. Architecture
 
-Next.js **14 App Router**, TypeScript, Supabase, deployed on Vercel.
+Next.js **15 App Router**, TypeScript, Supabase, deployed on Vercel.
 
 ```
 app/                     # routes (App Router)
   page.tsx               # homepage → modules/homepage
-  news/[slug]/           # article reading page (SSR metadata: JSON-LD/OG/canonical)
+  article/[slug]/        # article reading page (SSR metadata: JSON-LD/OG/canonical)
   missions/ , learn/ , live/*  # public sections
   live/deep-space/       # data-driven live tracker (+ [id] detail)
   admin/*                # CMS (own layout, no public nav/footer)
   api/                   # server API-proxy layer (Horizons, ISS, launches, admin CRUD)
 modules/                 # feature modules: components/ + services/ per feature
-  homepage, news, missions, learn, deepspace, iss, nasa, launches, search, admin
+  homepage, articles, missions, learn, deepspace, iss, nasa, launches, search, admin
 components/layout/       # Navbar, Footer, ThemeToggle (global chrome)
 config/                  # site.ts, navigation.ts, api.ts
 lib/                     # supabase.ts, utils.ts
@@ -2000,12 +2073,11 @@ before the migration).
 `<Thing>Form.tsx`, `<Thing>RowActions.tsx`, `app/admin/<thing>/{page,new,[id]}`,
 and a sidebar entry in `AdminSidebar.tsx`.
 
-**Add a deep-space probe:** add it to the registry in
-`app/api/deep-space/route.ts` (with a verified Horizons SPKID + fallback) and to
-`STATIC_PROBES` in `getDeepSpace.ts`, plus a `META` entry (emoji/hue/blurb) in
-`DeepSpaceTracker.tsx`. A card + detail page appear automatically. (Only add
-craft that **recede** from the Sun; L2/orbiting instruments like JWST need a
-different card variant.)
+**Add a deep-space probe** in `modules/deepspace/services/getDeepSpace.ts`.
+Include its Horizons SPKID and dated reference distances and speed. Add a
+blurb in `DeepSpaceTracker.tsx` and an entry in `artwork.ts`, then update
+registry tests and counts.
+The tracker and detail page both read the same registry.
 
 ---
 
@@ -2075,6 +2147,21 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+ESLint 9 is the newest major supported by eslint-config-next 15.5.31,
+and its upstream support has ended. Move to a supported ESLint release
+with a compatible Next.js config. When replacing `next lint`, preserve
+the source directories in `next.config.js` and run lint explicitly in CI
+before upgrading to Next.js 16.
+
+Verify a real signed upload in a staging Cloudinary account and confirm
+thumbnail delivery and metadata editing. Revisit the PostCSS
+override when Next.js updates its pin.
+
+The one-way light time is a geometric estimate. Precise radio navigation
+would require accounting for endpoint motion during signal travel.
+The ISS crew source is community maintained. Check for a suitable agency feed
+if crew changes need faster confirmation during handovers.
 
 Complete [Supabase production setup](docs/database-deploy.md) and verify the
 baseline before merging the first automatic database change.
@@ -2244,8 +2331,8 @@ the `/admin/tags` screen):**
   indefinitely. Old shares only refresh through each network's debugger
   (`developers.facebook.com/tools/debug`, `cards-dev.twitter.com/validator`,
   `linkedin.com/post-inspector`); new shares are correct immediately.
-- Autosave sends the full payload only when something changed (no redundant
-  saves); a true partial/field-level PATCH would need an API change.
+- Article autosave sends the content snapshot when it changes. Updating only
+  the specific text fields that changed would require a finer-grained API.
 - Editor niceties: block drag-to-reorder, inline image upload-on-drop (today
   drop takes a URL; files go through the Media Library), and KaTeX rendering for
   `.math-block` (the class is styled; live rendering is code-split into Learn).
@@ -2259,8 +2346,8 @@ the `/admin/tags` screen):**
   fade toward the light surface — consider pinning dark. A few badges flip to
   dark-on-color text.
 - Admin CMS still uses serif headings (internal tooling; flip if desired).
-- Deep Space: JWST/orbiting-instrument card variant; real probe photos via
-  `META.image`.
+- Deep Space could add an orbiting-instrument card for Webb if tracking
+  is added. The current Webb artwork has no associated orbit data.
 - Learn: wire real thumbnails after running the migration.
 
 ~~**Eight ESLint warnings**~~ — **cleared** (§2). `next lint --max-warnings=0`

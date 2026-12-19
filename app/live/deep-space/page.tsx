@@ -6,16 +6,11 @@ import { DeepSpaceTracker }   from '@/modules/deepspace/components/DeepSpaceTrac
 export const metadata: Metadata = buildPageMetadata({
   path:        '/live/deep-space',
   title:       'Deep Space Tracker',
-  description: 'Live telemetry for Voyager 1, Voyager 2, Parker Solar Probe, Europa Clipper and Lucy.',
+  description: 'Track seven spacecraft with distances from Earth and the Sun, speeds and estimated one-way signal travel times.',
 })
 
 export default function DeepSpacePage() {
-  const { probes, updatedAt } = getDeepSpaceProbes()
+  const { probes } = getDeepSpaceProbes()
 
-  return (
-    <DeepSpaceTracker
-      initialProbes={probes}
-      updatedAt={updatedAt}
-    />
-  )
+  return <DeepSpaceTracker initialProbes={probes} />
 }

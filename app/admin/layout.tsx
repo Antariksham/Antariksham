@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 const AUTH_PATHS = ['/admin/login', '/admin/forgot-password', '/admin/reset-password']
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname   = headers().get('x-pathname') || ''
+  const pathname   = (await headers()).get('x-pathname') || ''
   const isAuthPage = AUTH_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'))
 
   if (isAuthPage) {

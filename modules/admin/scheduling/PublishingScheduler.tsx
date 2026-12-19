@@ -60,6 +60,7 @@ export function PublishingScheduler({
         <span><Clock size={12} aria-hidden /> Schedule publish</span>
         <input
           type="datetime-local"
+          disabled={saving}
           value={mounted ? toLocalInput(scheduledAt) : ''}
           onChange={e => onChangeSchedule(fromLocalInput(e.target.value))}
         />
@@ -70,12 +71,13 @@ export function PublishingScheduler({
         <span><Ban size={12} aria-hidden /> Auto-expire (archive)</span>
         <input
           type="datetime-local"
+          disabled={saving}
           value={mounted ? toLocalInput(expireAt) : ''}
           onChange={e => onChangeExpire(fromLocalInput(e.target.value))}
         />
       </label>
 
-      <p className="sched-tz">Times shown in your local timezone; stored as UTC.</p>
+      <p className="sched-tz">Times use your local timezone. Save or schedule to apply changes.</p>
 
       {issues.length > 0 && (
         <ul className="sched-issues">
@@ -92,7 +94,7 @@ export function PublishingScheduler({
         </button>
 
         {status === 'published' && (
-          <button type="button" className="sched-btn" disabled={saving} onClick={() => onAction('published', { republish: true })}>
+          <button type="button" className="sched-btn" disabled={saving || !canPublish} onClick={() => onAction('published', { republish: true })}>
             <RotateCw size={12} /> Republish
           </button>
         )}

@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link                                  from 'next/link'
+import { MissionArtwork } from './MissionArtwork'
+import { AU_KM } from '../services/horizons'
+import { formatAU, formatSignalDelay, sourceLabel } from '../services/display'
 import type { DeepSpaceProbe }               from '@/types/api'
 
 function useMounted(): boolean {
@@ -13,34 +16,19 @@ function useMounted(): boolean {
 interface Props {
   probe:     DeepSpaceProbe
   allProbes: DeepSpaceProbe[]
-  updatedAt: string
 }
 
 // ── Helpers ────────────────────────────────────────────────────
 
-function formatAU(au: number): string {
-  return au.toFixed(au < 1 ? 4 : 2)
-}
-
 function formatKm(au: number): string {
-  const km = au * 149_597_870.7
+  const km = au * AU_KM
   if (km >= 1_000_000_000) return `${(km / 1_000_000_000).toFixed(3)}B km`
   if (km >= 1_000_000)     return `${(km / 1_000_000).toFixed(2)}M km`
-  return `${Math.round(km).toLocaleString()} km`
-}
-
-function formatKmPerSec(kms: number): string {
-  return `${kms.toFixed(1)} km/s`
+  return `${Math.round(km).toLocaleString('en-US')} km`
 }
 
 function formatKmPerHour(kms: number): string {
-  return `${Math.round(kms * 3600).toLocaleString()} km/h`
-}
-
-function formatSignalDelay(hours: number): string {
-  if (hours < 1 / 60) return `${Math.round(hours * 3600)} seconds`
-  if (hours < 1)      return `${Math.round(hours * 60)} minutes`
-  return `${hours.toFixed(2)} hours`
+  return `${Math.round(kms * 3600).toLocaleString('en-US')} km/h`
 }
 
 function missionAge(launchDate: string): string {
@@ -49,15 +37,7 @@ function missionAge(launchDate: string): string {
   const ms     = now.getTime() - launch.getTime()
   const years  = ms / (1000 * 60 * 60 * 24 * 365.25)
   const days   = Math.floor(ms / (1000 * 60 * 60 * 24))
-  return `${years.toFixed(1)} years (${days.toLocaleString()} days)`
-}
-
-function statusColor(status: DeepSpaceProbe['communicationStatus']): string {
-  switch (status) {
-    case 'nominal':  return '#2ecc71'
-    case 'degraded': return '#f39c12'
-    case 'lost':     return '#e74c3c'
-  }
+  return `${years.toFixed(1)} years (${days.toLocaleString('en-US')} days)`
 }
 
 function probeColor(id: string): string {
@@ -223,7 +203,7 @@ const PROBE_FACTS: Record<string, {
 // ── Signal pulse visualizer ────────────────────────────────────
 
 function SignalVisualizer({ delayHours, color }: { delayHours: number; color: string }) {
-  const delayMs = Math.min(delayHours * 1000, 4000) // cap animation at 4s
+  const delayMs = Math.max(1000, Math.min(delayHours * 1000, 4000)) // cap animation at 4s
 
   return (
     <div style={{
@@ -240,7 +220,7 @@ function SignalVisualizer({ delayHours, color }: { delayHours: number; color: st
         color:         'rgba(var(--ink),0.55)',
         marginBottom:  '12px',
       }}>
-        Signal Journey — Earth ↔ Probe
+        Signal journey · Earth → probe
       </div>
 
       {/* Visual track */}
@@ -296,7 +276,7 @@ function SignalVisualizer({ delayHours, color }: { delayHours: number; color: st
       }}>
         {formatSignalDelay(delayHours)}
         <span style={{ fontWeight: 400, fontSize: '12px', color: 'rgba(var(--ink),0.55)', marginLeft: '8px' }}>
-          one-way at speed of light
+          estimated one-way light time
         </span>
       </div>
 
@@ -314,15 +294,13 @@ function SignalVisualizer({ delayHours, color }: { delayHours: number; color: st
 
 // ── Main detail page ───────────────────────────────────────────
 
-export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
+export function ProbeDetailPage({ probe, allProbes }: Props) {
   const [currentProbe,  setCurrentProbe]  = useState<DeepSpaceProbe>(probe)
   const [liveProbes,    setLiveProbes]    = useState<DeepSpaceProbe[]>(allProbes)
-  const [lastUpdated,   setLastUpdated]   = useState(updatedAt)
   const [refreshing,    setRefreshing]    = useState(false)
   const mounted = useMounted()
 
   const color  = probeColor(probe.id)
-  const sColor = statusColor(currentProbe.communicationStatus)
   const facts  = PROBE_FACTS[probe.id]
   const otherProbes = liveProbes.filter(p => p.id !== probe.id)
 
@@ -339,7 +317,6 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
       if (data.probes?.length) setLiveProbes(data.probes)
       const updated = data.probes.find((p: DeepSpaceProbe) => p.id === probe.id)
       if (updated) setCurrentProbe(updated)
-      setLastUpdated(data.updatedAt)
     } catch (_e) {
       // fail silently
     } finally {
@@ -407,10 +384,10 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
           }}>
             <div style={{ height: '4px', background: `linear-gradient(90deg, ${color}, transparent 70%)` }} />
 
+            <MissionArtwork id={probe.id} name={probe.name} />
             <div style={{ padding: '32px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <span style={{ fontSize: '48px', lineHeight: 1 }}>{probeIcon(probe.id)}</span>
                   <div>
                     <h1 style={{
                       fontFamily: 'var(--font-sans)',
@@ -446,37 +423,6 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
                   </div>
                 </div>
 
-                {/* Status */}
-                <div style={{
-                  display:      'flex',
-                  alignItems:   'center',
-                  gap:          '8px',
-                  padding:      '8px 14px',
-                  borderRadius: '8px',
-                  background:   `${sColor}18`,
-                  border:       `1px solid ${sColor}45`,
-                }}>
-                  <span style={{
-                    width:        '8px',
-                    height:       '8px',
-                    borderRadius: '50%',
-                    background:   sColor,
-                    display:      'block',
-                    boxShadow:    `0 0 10px ${sColor}`,
-                    animation:    'blink 2s ease-in-out infinite',
-                    flexShrink:   0,
-                  }} />
-                  <span style={{
-                    fontFamily:    'var(--font-mono)',
-                    fontSize: '12px',
-                    letterSpacing: '0.2em',
-                    textTransform: 'uppercase',
-                    color:         sColor,
-                    fontWeight:    600,
-                  }}>
-                    {currentProbe.communicationStatus}
-                  </span>
-                </div>
               </div>
 
               {/* Description */}
@@ -526,7 +472,7 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
             </div>
           </div>
 
-          {/* Live telemetry block */}
+          {/* Distance and speed */}
           <div style={{
             background:   'var(--panel)',
             border:       '1px solid rgba(var(--ink),0.1)',
@@ -545,14 +491,14 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
                   display:       'block',
                   marginBottom:  '4px',
                 }}>
-                  Live Telemetry
+                  Distance and speed
                 </span>
                 <span style={{
                   fontFamily: 'var(--font-mono)',
                   fontSize: '12px',
                   color:      'rgba(var(--ink),0.6)',
                 }}>
-                  {mounted ? `Updated ${new Date(lastUpdated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '—'}
+                  {sourceLabel(currentProbe)}
                 </span>
               </div>
               <button
@@ -613,7 +559,7 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
               {/* Velocity */}
               <div style={{ padding: '20px', background: 'rgba(var(--ink),0.04)', borderRadius: '10px', border: '1px solid rgba(var(--ink),0.08)' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(var(--ink),0.55)', marginBottom: '10px' }}>
-                  Velocity
+                  Speed relative to Sun
                 </div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '28px', fontWeight: 700, color: 'var(--white)', marginBottom: '6px', lineHeight: 1 }}>
                   {currentProbe.velocity.toFixed(1)}
@@ -822,7 +768,7 @@ export function ProbeDetailPage({ probe, allProbes, updatedAt }: Props) {
                         fontSize: '12px',
                         color:      probeColor(p.id),
                       }}>
-                        {formatAU(p.distanceFromSun)} AU from Sun
+                        {formatAU(p.distanceFromSun)} AU from Sun{!p.liveData && ' · May 2026 estimate'}
                       </div>
                     </div>
                   </div>

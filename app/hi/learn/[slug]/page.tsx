@@ -12,17 +12,17 @@ const LANG = 'hi' as const
 export const dynamic = 'force-dynamic'
 
 interface Props {
-  params: { slug: string }
+  params: Promise<{ slug: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const article = await getKnowledgeArticleBySlug(params.slug, LANG)
+  const article = await getKnowledgeArticleBySlug((await params).slug, LANG)
   if (!article) return { title: 'नहीं मिला' }
   return buildKnowledgeMetadata(article, LANG)
 }
 
 export default async function HindiLearnArticleRoute({ params }: Props) {
-  const article = await getKnowledgeArticleBySlug(params.slug, LANG)
+  const article = await getKnowledgeArticleBySlug((await params).slug, LANG)
   if (!article) notFound()
 
   return <LearnArticlePage article={article} lang={LANG} />

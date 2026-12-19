@@ -11,17 +11,17 @@ const LANG = 'hi' as const
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ): Promise<Metadata> {
-  const mission = await getMissionBySlug(params.slug, LANG)
+  const mission = await getMissionBySlug((await params).slug, LANG)
   if (!mission) return { title: 'मिशन नहीं मिला' }
   return buildMissionMetadata(mission, LANG)
 }
 
 export default async function HindiMissionPage(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const mission = await getMissionBySlug(params.slug, LANG)
+  const mission = await getMissionBySlug((await params).slug, LANG)
   if (!mission) notFound()
 
   const related = await getRelatedMissions(mission.id, 3, LANG)

@@ -17,17 +17,17 @@ const LANG = 'hi' as const
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ): Promise<Metadata> {
-  const article = await getArticleBySlug(params.slug, LANG)
+  const article = await getArticleBySlug((await params).slug, LANG)
   if (!article) return { title: 'लेख नहीं मिला' }
   return buildArticleMetadata(article, LANG)
 }
 
 export default async function HindiArticlePage(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const article = await getArticleBySlug(params.slug, LANG)
+  const article = await getArticleBySlug((await params).slug, LANG)
   if (!article) notFound()
 
   const related = await getRelatedArticles(article.id, 3, LANG)

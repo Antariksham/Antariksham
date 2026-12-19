@@ -5,7 +5,8 @@ import {
 import { getAdminUser } from '@/modules/admin/services/getAdminUser'
 import type { ArticleStatus } from '@/types/article'
 
-const STATUSES: ArticleStatus[] = ['draft', 'published', 'scheduled', 'archived']
+// Bulk actions carry no publication time. Scheduling requires the editor.
+const STATUSES: ArticleStatus[] = ['draft', 'published', 'archived']
 
 // POST /api/admin/articles/bulk — apply an action to many selected articles.
 // Body: { action, ids: string[], value?: string }
@@ -20,6 +21,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No articles selected' }, { status: 400 })
     }
     const cleanIds = ids.filter((x: unknown): x is string => typeof x === 'string')
+
+    if (!cleanIds.length) return NextResponse.json({ error: 'No valid articles selected' }, { status: 400 })
 
     let ok = false
     switch (action) {

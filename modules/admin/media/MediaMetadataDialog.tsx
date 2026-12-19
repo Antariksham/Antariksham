@@ -12,7 +12,7 @@ import { titleFromFilename } from './mediaNaming'
 /**
  * Describe assets that are ALREADY uploaded.
  *
- * Cloudinary uploads go through `<CldUploadWidget>`, a third-party iframe that
+ * Uploads go through the Cloudinary Upload Widget, a third-party iframe that
  * hands us the file only after it has landed — there is no point to interrupt
  * beforehand the way the Supabase dialog does. So the metadata is collected
  * immediately afterwards and PATCHed onto the rows, which gets the Cloudinary

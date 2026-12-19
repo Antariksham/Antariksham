@@ -92,6 +92,8 @@ export default function GlobalError({
             >
               Reload
             </button>
+            {/* A failed root layout needs a full document reload even if the router is broken. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/"
               style={{

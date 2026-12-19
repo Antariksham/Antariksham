@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { apiConfig } from '@/config/api'
+import { createCrewLoader } from '@/modules/iss/services/crew'
 import {
   twoline2satrec,
   propagate,
@@ -13,23 +15,9 @@ import { getTLE, type TLE } from '@/modules/iss/services/tle'
 // upstream fetch during prerender throws DYNAMIC_SERVER_USAGE).
 export const dynamic = 'force-dynamic'
 
-// Cap the function so a slow upstream can't blow past Vercel's serverless limit
-// (Hobby = 10s). In practice the per-request path is pure local math (the TLE
-// fetch+cache lives in modules/iss/services/tle.ts), so this is just a safety
-// net for the occasional TLE refresh.
+// The two lookups run in parallel, with 8s (orbit) and 4s (crew) deadlines.
 export const maxDuration = 10
-
-// Crew — hardcoded for now (open-notify's crew feed is defunct).
-// Update manually on crew rotation.
-const CREW = [
-  { name: 'Oleg Kononenko',     craft: 'ISS' },
-  { name: 'Nikolai Chub',       craft: 'ISS' },
-  { name: 'Tracy Dyson',        craft: 'ISS' },
-  { name: 'Matthew Dominick',   craft: 'ISS' },
-  { name: 'Michael Barratt',    craft: 'ISS' },
-  { name: 'Jeanette Epps',      craft: 'ISS' },
-  { name: 'Alexander Grebenkin', craft: 'ISS' },
-]
+const getCrew = createCrewLoader(apiConfig.iss.crew)
 
 function computePosition(tle: TLE) {
   const satrec = twoline2satrec(tle.line1, tle.line2)
@@ -50,16 +38,20 @@ function computePosition(tle: TLE) {
   }
 }
 
-// GET /api/iss — computes live ISS position from a cached TLE, plus crew
-export async function GET() {
+// Keep the combined response for existing clients. The tracker can refresh
+// the roster independently, without slowing down five-second position updates.
+export async function GET(request: Request) {
+  const only = new URL(request.url).searchParams.get('only')
+  if (only === 'crew') return NextResponse.json(await getCrew())
+
   try {
-    const position = computePosition(await getTLE())
-    return NextResponse.json({ position, crew: CREW })
-  } catch (err: any) {
-    console.error('ISS API error:', err)
-    return NextResponse.json(
-      { error: err.message || 'ISS position unavailable' },
-      { status: 503 }
-    )
+    const [tle, roster] = await Promise.all([
+      getTLE(),
+      only === 'position' ? null : getCrew(),
+    ])
+    return NextResponse.json({ position: computePosition(tle), ...roster })
+  } catch (err) {
+    console.error(err)
+    return NextResponse.json({ error: 'ISS position unavailable' }, { status: 503 })
   }
 }

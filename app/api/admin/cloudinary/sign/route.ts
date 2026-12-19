@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
 import { signCloudinaryUpload } from '@/actions/cloudinary-media'
 
-// Thin wrapper so <CldUploadWidget signatureEndpoint="/api/admin/cloudinary/sign">
-// can sign SIGNED uploads. next-cloudinary POSTs { paramsToSign } and expects
-// { signature }. Auth is enforced inside signCloudinaryUpload (getAdminUser).
+// The Cloudinary widget posts { paramsToSign } and expects { signature }.
+// signCloudinaryUpload checks admin access before signing.
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}))
   const paramsToSign = body?.paramsToSign ?? {}

@@ -18,7 +18,7 @@ export interface AdminUser {
  * Used by the admin layout (page gate) and every /api/admin/* route.
  */
 export async function getAdminUser(): Promise<AdminUser | null> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: { user }, error: authError } = await supabase.auth.getUser()
   if (authError || !user) return null

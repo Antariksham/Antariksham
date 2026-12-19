@@ -1,9 +1,12 @@
+import type { ArticleStatus } from '@/types/article'
 import { supabaseAdmin } from '@/lib/supabase'
 
 export interface AdminStats {
   totalArticles:     number
   publishedArticles: number
   draftArticles:     number
+  scheduledArticles: number
+  archivedArticles:  number
   featuredArticles:  number
   totalMissions:     number
   activeMissions:    number
@@ -15,7 +18,7 @@ export interface RecentArticle {
   id:          string
   title:       string
   slug:        string
-  status:      string
+  status:      ArticleStatus
   publishedAt: string | null
   views:       number
 }
@@ -31,6 +34,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     articlesResult,
     publishedResult,
     draftResult,
+    scheduledResult,
+    archivedResult,
     featuredResult,
     missionsResult,
     activeMissionsResult,
@@ -40,6 +45,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     db.from('articles').select('id', { count: 'exact', head: true }),
     db.from('articles').select('id', { count: 'exact', head: true }).eq('status', 'published'),
     db.from('articles').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
+    db.from('articles').select('id', { count: 'exact', head: true }).eq('status', 'scheduled'),
+    db.from('articles').select('id', { count: 'exact', head: true }).eq('status', 'archived'),
     db.from('articles').select('id', { count: 'exact', head: true }).eq('featured', true),
     db.from('missions').select('id', { count: 'exact', head: true }),
     db.from('missions').select('id', { count: 'exact', head: true }).eq('status', 'active'),
@@ -54,6 +61,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     totalArticles:     articlesResult.count       || 0,
     publishedArticles: publishedResult.count      || 0,
     draftArticles:     draftResult.count          || 0,
+    scheduledArticles: scheduledResult.count      || 0,
+    archivedArticles:  archivedResult.count       || 0,
     featuredArticles:  featuredResult.count       || 0,
     totalMissions:     missionsResult.count       || 0,
     activeMissions:    activeMissionsResult.count || 0,

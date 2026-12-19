@@ -24,10 +24,11 @@ const STATUS_STYLES: Record<string, { color: string; icon: React.ReactNode }> = 
 }
 
 export default async function AdminMissionsPage({
-  searchParams,
+  searchParams: query,
 }: {
-  searchParams: { status?: string; page?: string; q?: string }
+  searchParams: Promise<{ status?: string; page?: string; q?: string }>
 }) {
+  const searchParams = await query
   const status = (searchParams.status || 'all') as any
   const page   = parseInt(searchParams.page || '1', 10)
   const search = searchParams.q || ''

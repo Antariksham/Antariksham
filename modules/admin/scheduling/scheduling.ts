@@ -8,6 +8,34 @@
  */
 import type { ArticleStatus } from '@/types/article'
 
+export const ARTICLE_STATUS_COLOR: Record<ArticleStatus, string> = {
+  published: 'var(--green)', draft: 'var(--gold)', scheduled: 'var(--purple)', archived: 'var(--dim)',
+}
+
+export function articleStatusLabel(status: ArticleStatus) {
+  return status.charAt(0).toUpperCase() + status.slice(1)
+}
+
+export function isArticleStatus(value: unknown): value is ArticleStatus {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ARTICLE_STATUS_COLOR, value)
+}
+
+// Autosaves and restored drafts must never change publication state. A manual
+// transition clears an obsolete schedule without losing the first publish date.
+export function publicationFields(
+  input: { status: ArticleStatus; scheduledAt?: string | null; expireAt?: string | null; republish?: boolean; autosave?: boolean },
+  publishedAt: string | null,
+  now = new Date().toISOString(),
+) {
+  if (input.autosave) return {}
+  return {
+    status: input.status,
+    published_at: input.status === 'published' && (input.republish || !publishedAt) ? now : publishedAt,
+    scheduled_at: input.status === 'scheduled' ? input.scheduledAt : null,
+    expire_at: input.expireAt || null,
+  }
+}
+
 export interface ScheduleFields {
   status:      ArticleStatus
   publishedAt: string | null
@@ -64,7 +92,8 @@ export function scheduleView(f: ScheduleFields, now: number = Date.now()): Sched
   if (f.status === 'archived') return { state: 'archived', label: 'Archived', tone: 'dim', countdownMs: null }
 
   if (f.status === 'scheduled') {
-    if (sched && sched > now) return { state: 'scheduled', label: `Publishes in ${humanizeMs(sched - now)}`, tone: 'accent', countdownMs: sched - now }
+    if (sched === null || !Number.isFinite(sched)) return { state: 'scheduled', label: 'Missing schedule', tone: 'red', countdownMs: null }
+    if (sched > now) return { state: 'scheduled', label: `Publishes in ${humanizeMs(sched - now)}`, tone: 'accent', countdownMs: sched - now }
     return { state: 'scheduled', label: 'Publishing due…', tone: 'accent', countdownMs: 0 }
   }
 
@@ -93,8 +122,9 @@ export function validateSchedule(
     else if (sched <= now) issues.push({ level: 'error', message: 'Scheduled time is in the past.' })
   }
   if (exp != null) {
-    const base = sched ?? now
-    if (exp <= base) issues.push({ level: 'error', message: 'Expiry must be after the publish time.' })
+    const base = f.status === 'scheduled' ? (sched ?? now) : now
+    if (!Number.isFinite(exp)) issues.push({ level: 'error', message: 'Invalid expiry date.' })
+    else if ((f.status === 'published' || f.status === 'scheduled') && exp <= base) issues.push({ level: 'error', message: 'Expiry must be after the publish time.' })
   }
   return issues
 }
