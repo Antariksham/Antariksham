@@ -506,14 +506,16 @@ export function ArticleForm({ mode, article, categories, tags, authors }: Props)
               <Globe size={12} />
               {saving ? 'Saving…' : form.status === 'published' ? 'Update published article' : 'Publish'}
             </button>
-            <button
-              onClick={() => handleSave('draft')}
-              disabled={busy}
-              style={btnStyle({ disabled: busy })}
-            >
-              <Save size={12} />
-              Save as Draft
-            </button>
+            {form.status === 'draft' && (
+              <button
+                onClick={() => handleSave('draft')}
+                disabled={busy}
+                style={btnStyle({ disabled: busy })}
+              >
+                <Save size={12} />
+                Save as Draft
+              </button>
+            )}
             {mode === 'edit' && form.status === 'published' && article?.slug && (
               <a
                 href={`/article/${article.slug}`}
