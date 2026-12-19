@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link                                  from 'next/link'
+import { MissionArtwork } from './MissionArtwork'
 import { AU_KM } from '../services/horizons'
 import { formatAU, formatSignalDelay, sourceLabel } from '../services/display'
 import type { DeepSpaceProbe }               from '@/types/api'
@@ -383,10 +384,10 @@ export function ProbeDetailPage({ probe, allProbes }: Props) {
           }}>
             <div style={{ height: '4px', background: `linear-gradient(90deg, ${color}, transparent 70%)` }} />
 
+            <MissionArtwork id={probe.id} name={probe.name} />
             <div style={{ padding: '32px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <span style={{ fontSize: '48px', lineHeight: 1 }}>{probeIcon(probe.id)}</span>
                   <div>
                     <h1 style={{
                       fontFamily: 'var(--font-sans)',

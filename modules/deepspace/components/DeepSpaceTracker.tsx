@@ -5,28 +5,16 @@ import Link from 'next/link'
 import type { DeepSpaceProbe } from '@/types/api'
 import { AU_KM } from '../services/horizons'
 import { formatAU, formatSignalDelay, sourceLabel } from '../services/display'
+import { MissionArtwork } from './MissionArtwork'
 
-// ── Per-probe presentation metadata (add a probe → add an entry) ──
-// Everything else (distance, velocity, signal, days) is data-driven from the
-// live API / SSR fallback, so this map only holds the flavour a data feed
-// can't provide. `image` is optional — a generated space panel shows if absent.
-interface ProbeMeta {
-  emoji:  string
-  hue:    number      // cover gradient hue
-  blurb:  string
-  image?: string
-}
-const META: Record<string, ProbeMeta> = {
-  'voyager-1':          { emoji: '🛰️', hue: 214, blurb: 'The most distant human-made object ever built — now drifting through interstellar space beyond the Sun’s heliosphere.' },
-  'voyager-2':          { emoji: '🛰️', hue: 224, blurb: 'The only spacecraft to visit all four giant planets, and the second to reach interstellar space.' },
-  'parker-solar-probe': { emoji: '☀️', hue: 28,  blurb: 'The fastest object humans have ever built, diving repeatedly through the Sun’s corona to touch our star.' },
-  'europa-clipper':     { emoji: '🪐', hue: 150, blurb: 'En route to Jupiter’s ocean moon Europa to investigate whether it could harbour the conditions for life.' },
-  'lucy':               { emoji: '🌌', hue: 265, blurb: 'On a twelve-year tour of the Trojan asteroids — fossils of the early Solar System locked in Jupiter’s orbit.' },
-  'new-horizons':       { emoji: '🛰️', hue: 288, blurb: 'The first spacecraft to explore Pluto up close, now voyaging deeper into the Kuiper Belt at the Solar System’s frozen frontier.' },
-  'juice':              { emoji: '🪐', hue: 188, blurb: 'ESA’s Jupiter Icy Moons Explorer — cruising toward Ganymede to study Jupiter’s potentially habitable ocean worlds.' },
-}
-function meta(id: string): ProbeMeta {
-  return META[id] || { emoji: '🛰️', hue: 210, blurb: 'A robotic emissary exploring the deep Solar System.' }
+const BLURBS: Record<string, string> = {
+  'voyager-1': 'The most distant human-made object ever built — now drifting through interstellar space beyond the Sun’s heliosphere.',
+  'voyager-2': 'The only spacecraft to visit all four giant planets, and the second to reach interstellar space.',
+  'parker-solar-probe': 'The fastest object humans have ever built, diving repeatedly through the Sun’s corona to touch our star.',
+  'europa-clipper': 'En route to Jupiter’s ocean moon Europa to investigate whether it could harbour the conditions for life.',
+  'lucy': 'On a twelve-year tour of the Trojan asteroids — fossils of the early Solar System locked in Jupiter’s orbit.',
+  'new-horizons': 'The first spacecraft to explore Pluto up close, now voyaging deeper into the Kuiper Belt at the Solar System’s frozen frontier.',
+  'juice': 'ESA’s Jupiter Icy Moons Explorer — cruising toward Ganymede to study Jupiter’s potentially habitable ocean worlds.',
 }
 
 // ── Formatting ────────────────────────────────────────────────
@@ -120,6 +108,13 @@ export function DeepSpaceTracker({ initialProbes }: Props) {
           No matter how powerful the antenna, signals cannot travel faster. A command sent to Voyager&nbsp;1 today
           won’t arrive for nearly a day, and its reply takes just as long to return.
         </p>
+        <section aria-labelledby="more-missions" style={{ marginTop: '3rem' }}>
+          <h2 id="more-missions" className="section-title">More mission artwork</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.5rem', marginTop: '1.25rem' }}>
+            <MissionArtwork id="osiris-rex" name="OSIRIS-REx" />
+            <MissionArtwork id="webb" name="James Webb Space Telescope" />
+          </div>
+        </section>
       </main>
     </div>
   )
@@ -137,7 +132,6 @@ function HeroStat({ value, label }: { value: string; label: string }) {
 
 // ── Mission card (data-driven) ────────────────────────────────
 function MissionCard({ probe, mounted }: { probe: DeepSpaceProbe; mounted: boolean }) {
-  const m = meta(probe.id)
   const sunKm = probe.distanceFromSun * AU_KM
   const earthKm = probe.distanceFromEarth * AU_KM
   const days    = daysSince(probe.launchDate)
@@ -145,19 +139,13 @@ function MissionCard({ probe, mounted }: { probe: DeepSpaceProbe; mounted: boole
 
   return (
     <article style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '16px', overflow: 'hidden' }}>
-      <div className="ds-card-inner" style={{ display: 'grid', gridTemplateColumns: '300px 1fr' }}>
+      <div className="ds-card-inner" style={{ display: 'grid', gridTemplateColumns: '38% minmax(0, 1fr)' }}>
 
-        {/* Visual panel (always dark — it's imagery) */}
-        <div style={{ position: 'relative', minHeight: '260px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `linear-gradient(150deg, hsl(${m.hue},48%,18%) 0%, hsl(${m.hue},44%,10%) 45%, #05060c 100%)` }}>
-          {m.image
-            ? /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={m.image} alt={probe.name} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-            : <>
-                <div aria-hidden style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', top: -90, right: -70, background: `radial-gradient(circle, hsla(${m.hue},72%,60%,0.3) 0%, transparent 62%)` }} />
-                <div aria-hidden style={{ position: 'absolute', width: 320, height: 90, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.08)', transform: 'rotate(-16deg)' }} />
-                <span style={{ fontSize: '64px', filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.6))' }}>{m.emoji}</span>
-              </>}
-          <span style={{ position: 'absolute', top: '1rem', left: '1rem', background: 'rgba(0,0,0,0.7)', border: '1px solid rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', padding: '0.3rem 0.7rem', borderRadius: '8px', fontFamily: 'var(--font-sans)', fontSize: '0.72rem', fontWeight: 700, color: '#fff', letterSpacing: '0.5px' }}>{probe.agency}</span>
+        <div style={{ background: 'var(--surface)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <MissionArtwork id={probe.id} name={probe.name} />
+          <p style={{ fontSize: '0.9rem', color: 'var(--dim)', lineHeight: 1.65, margin: '1.25rem 1.5rem' }}>
+            {BLURBS[probe.id]}
+          </p>
         </div>
 
         {/* Data panel */}
@@ -165,7 +153,7 @@ function MissionCard({ probe, mounted }: { probe: DeepSpaceProbe; mounted: boole
           <div>
             <div style={{ fontFamily: 'var(--font-sans)', fontSize: '1.5rem', fontWeight: 900, letterSpacing: '-0.5px', lineHeight: 1.2, color: 'var(--text-primary)' }}>{probe.name}</div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: '0.3rem' }}>
-              {probe.missionPhase} · {probe.targetBody} · Launched {new Date(probe.launchDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}
+              {probe.agency} · {probe.missionPhase} · {probe.targetBody} · Launched {new Date(probe.launchDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}
             </div>
           </div>
 
@@ -210,7 +198,6 @@ function MissionCard({ probe, mounted }: { probe: DeepSpaceProbe; mounted: boole
             <div style={{ height: 8, borderRadius: 4, background: 'var(--bg-secondary)', border: '1px solid var(--border)', overflow: 'hidden' }}>
               <div style={{ height: '100%', width: `${journey}%`, borderRadius: 4, background: 'linear-gradient(90deg, var(--accent), #7b4fe0)', transition: 'width 1s ease' }} />
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.6, margin: '0.75rem 0 0' }}>{m.blurb}</p>
           </div>
 
           <Link href={`/live/deep-space/${probe.id}`} style={{ fontFamily: 'var(--font-sans)', fontSize: '0.78rem', fontWeight: 600, letterSpacing: '0.04em', color: 'var(--accent)', textDecoration: 'none' }}>

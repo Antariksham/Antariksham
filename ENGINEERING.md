@@ -42,6 +42,20 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The admin dashboard counts and labels drafts, published, scheduled and
+archived articles separately. The editor applies the saved status immediately.
+Content autosaves cannot modify status, publication date, schedule or expiry.
+Both the API and the database update filter check the expected status on
+autosave, so a delayed save cannot undo publication or a cron transition.
+Manual saves validate scheduling dates. Bulk actions can publish, archive
+or return stories to draft. Only the editor can schedule publication.
+
+The Deep Space tracker and detail pages share `MissionArtwork`. Direct NASA
+and ESA assets are registered in `modules/deepspace/services/artwork.ts`.
+Lucy uses matching mission artwork from the NASA gallery. A failed image
+leaves a satellite icon. OSIRIS-REx and Webb have artwork only and do not
+contribute to the seven-probe count.
+
 The Deep Space tracker requests Sun-centred JPL Horizons state vectors for
 Earth (399) and seven spacecraft at a common UT epoch. The Earth range is
 the length of the difference between position vectors. One-way light time
@@ -2029,7 +2043,8 @@ and a sidebar entry in `AdminSidebar.tsx`.
 
 **Add a deep-space probe** in `modules/deepspace/services/getDeepSpace.ts`.
 Include its Horizons SPKID and dated reference distances and speed. Add a
-`META` entry in `DeepSpaceTracker.tsx` and update registry tests and counts.
+blurb in `DeepSpaceTracker.tsx` and an entry in `artwork.ts`, then update
+registry tests and counts.
 The tracker and detail page both read the same registry.
 
 ---
@@ -2274,8 +2289,8 @@ the `/admin/tags` screen):**
   indefinitely. Old shares only refresh through each network's debugger
   (`developers.facebook.com/tools/debug`, `cards-dev.twitter.com/validator`,
   `linkedin.com/post-inspector`); new shares are correct immediately.
-- Autosave sends the full payload only when something changed (no redundant
-  saves); a true partial/field-level PATCH would need an API change.
+- Article autosave sends the content snapshot when it changes. Updating only
+  the specific text fields that changed would require a finer-grained API.
 - Editor niceties: block drag-to-reorder, inline image upload-on-drop (today
   drop takes a URL; files go through the Media Library), and KaTeX rendering for
   `.math-block` (the class is styled; live rendering is code-split into Learn).
@@ -2289,8 +2304,8 @@ the `/admin/tags` screen):**
   fade toward the light surface — consider pinning dark. A few badges flip to
   dark-on-color text.
 - Admin CMS still uses serif headings (internal tooling; flip if desired).
-- Deep Space: JWST/orbiting-instrument card variant; real probe photos via
-  `META.image`.
+- Deep Space could add an orbiting-instrument card for Webb if tracking
+  is added. The current Webb artwork has no associated orbit data.
 - Learn: wire real thumbnails after running the migration.
 
 ~~**Eight ESLint warnings**~~ — **cleared** (§2). `next lint --max-warnings=0`
