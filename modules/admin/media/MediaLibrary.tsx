@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { SupabaseMediaPanel } from './SupabaseMediaPanel'
 import { CloudinaryMediaPanel } from './CloudinaryMediaPanel'
-import { CLOUDINARY_ENABLED, type ProviderKey, type SupabaseBucket } from './types'
+import { CLOUDINARY_ENABLED, type MediaItem, type ProviderKey, type SupabaseBucket } from './types'
 
 // Thin shell: a provider tab bar over the active provider panel. The Supabase
 // tab is always present (unchanged behaviour); the Cloudinary tab appears only
@@ -13,7 +13,7 @@ import { CLOUDINARY_ENABLED, type ProviderKey, type SupabaseBucket } from './typ
 
 interface Props {
   pickerMode?:     boolean
-  onPick?:         (url: string) => void
+  onPick?:         (url: string, item: MediaItem) => void
   defaultBucket?:  SupabaseBucket
   defaultProvider?: ProviderKey
 }

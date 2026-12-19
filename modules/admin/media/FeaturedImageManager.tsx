@@ -19,7 +19,7 @@ const BAD_EXT = ['.bmp', '.tiff', '.tif', '.svg', '.ico', '.heic']
  * Library, live validation (resolution, format, load errors), a click-to-set
  * focal point, and full attribution + licensing metadata. Metadata persists in
  * articles.featured_image_meta and drives the public hero (alt / focal /
- * caption / credit).
+ * caption / credit / copyright).
  */
 export function FeaturedImageManager({ url, meta, onUrl, onMeta }: Props) {
   const [showMedia, setShowMedia] = useState(false)
@@ -107,7 +107,7 @@ export function FeaturedImageManager({ url, meta, onUrl, onMeta }: Props) {
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'rgba(var(--ink),0.5)', letterSpacing: '0.04em' }}>
               Focal point {focalX}% · {focalY}% — click image to reposition
             </span>
-            <button type="button" onClick={() => { onUrl(''); setDims(null); setLoadError(false) }} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', color: 'rgba(var(--ink),0.6)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <button type="button" onClick={() => { onUrl(''); onMeta({}); setDims(null); setLoadError(false) }} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', color: 'rgba(var(--ink),0.6)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               <X size={11} /> Remove
             </button>
           </div>
@@ -160,7 +160,7 @@ export function FeaturedImageManager({ url, meta, onUrl, onMeta }: Props) {
               <MetaField label="Organization" value={meta.organization} onChange={v => set('organization', v)} />
               <MetaField label="Source URL"   value={meta.sourceUrl}    onChange={v => set('sourceUrl', v)} />
               <MetaField label="License"      value={meta.license}      onChange={v => set('license', v)} />
-              <MetaField label="Copyright"    value={meta.copyright}    onChange={v => set('copyright', v)}    full />
+              <MetaField label="Copyright holder (© added automatically)" value={meta.copyright}    onChange={v => set('copyright', v)}    full />
             </div>
           )}
         </div>
@@ -175,7 +175,15 @@ export function FeaturedImageManager({ url, meta, onUrl, onMeta }: Props) {
               <button onClick={() => setShowMedia(false)} style={{ background: 'none', border: 'none', color: 'rgba(var(--ink),0.8)', cursor: 'pointer', display: 'flex' }}><X size={18} /></button>
             </div>
             <div style={{ padding: '20px' }}>
-              <MediaLibrary pickerMode defaultBucket="article-images" onPick={u => { onUrl(u); setShowMedia(false); setDims(null); setLoadError(false) }} />
+              <MediaLibrary pickerMode defaultBucket="article-images" onPick={(u, item) => {
+                if (u !== url) {
+                  onUrl(u)
+                  onMeta({ alt: item.altText ?? '', caption: item.caption ?? '', credit: item.credit ?? '' })
+                }
+                setShowMedia(false)
+                setDims(null)
+                setLoadError(false)
+              }} />
             </div>
           </div>
         </div>
@@ -197,7 +205,7 @@ function MetaField({ label, value, onChange, full }: { label: string; value?: st
   return (
     <div style={{ gridColumn: full ? '1 / -1' : 'auto' }}>
       <MetaLabel>{label}</MetaLabel>
-      <input value={value || ''} onChange={e => onChange(e.target.value)} style={metaInput} />
+      <input aria-label={label} value={value || ''} onChange={e => onChange(e.target.value)} style={metaInput} />
     </div>
   )
 }

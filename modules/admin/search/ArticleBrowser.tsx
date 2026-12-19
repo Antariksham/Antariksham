@@ -344,6 +344,7 @@ export function ArticleBrowser({ perPage }: { perPage: number }) {
                   {a.status === 'published' && a.publishedAt && <span>{formatDate(a.publishedAt)}</span>}
                   {a.categories[0] && <span style={{ color: 'var(--accent)' }}>{a.categories[0]}</span>}
                   {a.readingTime > 0 && <span>{a.readingTime}m</span>}
+                  <span className="ab-mobile-views">{a.views.toLocaleString()} {a.views === 1 ? 'view' : 'views'}</span>
                 </div>
               </div>
               <span className="ab-type">{a.articleType.replace('-', ' ')}</span>

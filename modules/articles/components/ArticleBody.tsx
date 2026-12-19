@@ -1,3 +1,4 @@
+import { ImageCaption } from './ImageCaption'
 import { formatDate } from '@/lib/utils'
 import { articlesListHref, HI_SANS, HI_SERIF, type LanguageCode } from '@/lib/i18n'
 import type { ArticleType, FeaturedImageMeta } from '@/types/article'
@@ -171,8 +172,6 @@ export function ArticleBody({
         const alt     = (m?.alt || '').trim() || model.title
         const focal   = m && (m.focalX != null || m.focalY != null)
           ? `${m.focalX ?? 50}% ${m.focalY ?? 50}%` : 'center'
-        const caption = m?.caption?.trim()
-        const credit  = m?.credit?.trim()
         return (
           <figure style={{ margin: '0 0 44px' }}>
             <div style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: '12px', overflow: 'hidden', background: 'var(--surface)', position: 'relative' }}>
@@ -184,11 +183,7 @@ export function ArticleBody({
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: focal }}
               />
             </div>
-            {(caption || credit) && (
-              <figcaption style={{ marginTop: '10px', fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'rgba(var(--ink),0.6)', textAlign: 'center', letterSpacing: '0.02em', lineHeight: 1.5 }}>
-                {caption}{caption && credit ? ' — ' : ''}{credit && <span style={{ opacity: 0.75 }}>{credit}</span>}
-              </figcaption>
-            )}
+            <ImageCaption meta={m} />
           </figure>
         )
       })()}

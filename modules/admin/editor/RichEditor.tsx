@@ -9,7 +9,8 @@ import {
   Table as TableIcon, Info, Plus, BookMarked, Waypoints,
 } from 'lucide-react'
 import { sanitizeHtml } from './sanitizeHtml'
-import { probeImageSize, imageSizeAttrs } from './imageDimensions'
+import { probeImageSize } from './imageDimensions'
+import { articleImageHtml, type ArticleImage } from './articleImage'
 import { EDITOR_BLOCKS, type EditorBlock } from './editorBlocks'
 import { CitationManager } from '@/modules/admin/citations/CitationManager'
 import { LinkAssistant } from '@/modules/admin/links/LinkAssistant'
@@ -19,7 +20,7 @@ import { HI_SERIF } from '@/lib/i18n'
 
 export interface RichEditorHandle {
   /** Async: probes the image's intrinsic size before inserting (see imageDimensions.ts). */
-  insertImage: (opts: { src: string; alt?: string; caption?: string; credit?: string }) => void | Promise<void>
+  insertImage: (opts: ArticleImage) => void | Promise<void>
   focus:       () => void
 }
 
@@ -157,7 +158,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     insertHtml(`<div class="embed embed-video"><iframe src="${src}" title="Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><p><br></p>`)
   }
 
-  const insertImage = useCallback(async (opts: { src: string; alt?: string; caption?: string; credit?: string }) => {
+  const insertImage = useCallback(async (opts: ArticleImage) => {
     // Read the intrinsic size first so the figure can carry width/height and the
     // published article reserves the right space instead of shifting the text
     // below it when the image loads. Resolves to null on any failure, in which
@@ -167,9 +168,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     // Restore *after* the await — the range was captured on blur, so the wait
     // does not lose the caret.
     restoreSelection()
-    const cap = [opts.caption, opts.credit && `<span class="credit">${escapeHtml(opts.credit)}</span>`].filter(Boolean).join(' ')
-    const fig = `<figure><img src="${escapeHtml(opts.src)}" alt="${escapeHtml(opts.alt || '')}" loading="lazy" decoding="async"${imageSizeAttrs(size)}>${cap ? `<figcaption>${cap}</figcaption>` : '<figcaption>Add a caption…</figcaption>'}</figure><p><br></p>`
-    insertHtml(fig)
+    insertHtml(articleImageHtml(opts, size) + '<p><br></p>')
   }, [insertHtml])
 
   // ── Citations & references (Feature 7) ──────────────────────

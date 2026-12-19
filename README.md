@@ -119,7 +119,12 @@ SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 ADMIN_PASSWORD=your_chosen_admin_password
 CRON_SECRET=your_cron_secret
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
+SHOW_ARTICLE_VIEWS=false
 ```
+
+Article views continue to be counted and appear in Admin → Articles. To show
+them in the public byline and reading preferences, set `SHOW_ARTICLE_VIEWS=true`
+in the server environment and redeploy. Leaving it unset keeps counts hidden.
 
 > **Never commit `.env.local` to version control.**
 

@@ -15,7 +15,7 @@ import { SUPABASE_BUCKETS, type SupabaseBucket, type MediaItem } from './types'
 
 interface Props {
   pickerMode?:   boolean
-  onPick?:       (url: string) => void
+  onPick?:       (url: string, item: MediaItem) => void
   defaultBucket?: SupabaseBucket
 }
 
@@ -229,7 +229,7 @@ export function SupabaseMediaPanel({ pickerMode, onPick, defaultBucket = 'articl
         error={error}
         pickerMode={pickerMode}
         deletingId={deleting}
-        onPick={it => onPick?.(it.url)}
+        onPick={it => onPick?.(it.url, it)}
         onDelete={handleDelete}
         hasMore={hasMore}
         loadingMore={loadingMore}
