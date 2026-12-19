@@ -7,8 +7,8 @@ type CookieToSet = { name: string; value: string; options: CookieOptions }
 // components (the admin layout), route handlers, and the admin guard to read
 // the signed-in user. The session is refreshed in middleware, so a Server
 // Component that can't write cookies is fine — we swallow that specific error.
-export function createClient() {
-  const cookieStore = cookies()
+export async function createClient() {
+  const cookieStore = await cookies()
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

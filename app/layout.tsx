@@ -65,9 +65,9 @@ export const viewport: Viewport = {
   ],
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Middleware sets x-pathname on every request
-  const pathname = headers().get('x-pathname') || ''
+  const pathname = (await headers()).get('x-pathname') || ''
   const isAdmin  = pathname.startsWith('/admin')
   // Language-prefixed routes (/hi/…) render in that language.
   const htmlLang = (pathname === '/hi' || pathname.startsWith('/hi/')) ? 'hi' : 'en'

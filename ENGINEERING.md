@@ -42,6 +42,19 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+Next.js and eslint-config-next are on 15.5.31. Server components, metadata
+and route handlers await route parameters, search parameters, headers and
+cookies. The Supabase server client factory is async. Public English author
+and topic pages explicitly use static rendering with revalidation so the
+root layout can use its default public navigation and language even when a
+slug first appears after the build. The global error page keeps a plain
+home link to recover when the router cannot render.
+
+Next.js pins PostCSS 8.4.31. An npm override scoped to Next.js uses the
+project's PostCSS version (8.5.35 in the lockfile). The production audit
+after the upgrade flagged four packages, down from eight, with no critical
+findings.
+
 The admin dashboard counts and labels drafts, published, scheduled and
 archived articles separately. The editor applies the saved status immediately.
 Content autosaves cannot modify status, publication date, schedule or expiry.
@@ -2115,6 +2128,12 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+Address the remaining production audit findings in the next-cloudinary
+dependency chain (url-loader and Zod) and KaTeX. Retest media upload,
+image delivery and math rendering after those changes. Revisit the PostCSS
+override when Next.js updates its pin. Migrate from `next lint` to the
+ESLint CLI before upgrading to Next.js 16.
 
 The one-way light time is a geometric estimate. Precise radio navigation
 would require accounting for endpoint motion during signal travel.

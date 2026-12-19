@@ -6,12 +6,13 @@ import { getDeepSpaceProbes } from '@/modules/deepspace/services/getDeepSpace'
 import { ProbeDetailPage }    from '@/modules/deepspace/components/ProbeDetailPage'
 
 interface Props {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params
   const { probes } = getDeepSpaceProbes()
-  const probe = probes.find(p => p.id === params.id)
+  const probe = probes.find(p => p.id === id)
   if (!probe) return { title: 'Probe Not Found' }
   return buildPageMetadata({
     path:        `/live/deep-space/${probe.id}`,
@@ -23,9 +24,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   })
 }
 
-export default function ProbePage({ params }: Props) {
+export default async function ProbePage({ params }: Props) {
+  const { id } = await params
   const { probes } = getDeepSpaceProbes()
-  const probe = probes.find(p => p.id === params.id)
+  const probe = probes.find(p => p.id === id)
 
   if (!probe) {
     notFound()

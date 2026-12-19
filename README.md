@@ -32,7 +32,7 @@ It is a serious, independent space intelligence platform that treats its audienc
 
 | Component | Technology |
 |---|---|
-| Framework | Next.js 14.2.3 — App Router + TypeScript strict mode |
+| Framework | Next.js 15.5.31 — App Router + TypeScript strict mode |
 | Database | Supabase — PostgreSQL with RLS policies |
 | Hosting | Vercel |
 | Styling | Inline React style props (no Tailwind in components) |

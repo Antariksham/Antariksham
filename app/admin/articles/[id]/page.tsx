@@ -11,10 +11,10 @@ export const revalidate = 0
 export default async function EditArticlePage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
   const [article, { categories, tags, authors }] = await Promise.all([
-    getAdminArticleById(params.id),
+    getAdminArticleById((await params).id),
     getFormOptions(),
   ])
 

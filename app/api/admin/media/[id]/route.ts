@@ -14,12 +14,12 @@ export const dynamic = 'force-dynamic'
 // Only descriptive fields are editable. Storage keys, URLs and checksums are
 // not: published articles reference the URL, and the checksum describes bytes
 // nobody is changing.
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getAdminUser())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const id = params.id
+  const { id } = await params
   if (!id) {
     return NextResponse.json({ error: 'Missing asset id' }, { status: 400 })
   }

@@ -12,17 +12,17 @@ const LANG = 'en' as const
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ): Promise<Metadata> {
-  const mission = await getMissionBySlug(params.slug, LANG)
+  const mission = await getMissionBySlug((await params).slug, LANG)
   if (!mission) return { title: 'Mission Not Found' }
   return buildMissionMetadata(mission, LANG)
 }
 
 export default async function MissionPage(
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const mission = await getMissionBySlug(params.slug, LANG)
+  const mission = await getMissionBySlug((await params).slug, LANG)
   if (!mission) notFound()
 
   const related = await getRelatedMissions(mission.id, 3)

@@ -8,14 +8,17 @@ import { getTopicContent } from '@/modules/explore/services/topicContent'
 import { TopicHub } from '@/modules/explore/components/TopicHub'
 
 // Content changes when articles/missions publish; an hour-stale hub is fine.
+// Public English pages use the root layout's default language and navigation.
+// Keep ISR independent of request headers, including slugs added after build.
+export const dynamic = 'force-static'
 export const revalidate = 3600
 
 export function generateStaticParams() {
   return TOPICS.map(t => ({ slug: t.slug }))
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const topic = getTopic(params.slug)
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const topic = getTopic((await params).slug)
   if (!topic) return { title: 'Topic not found' }
 
   const title = `${topic.name} — Topic Hub`
@@ -31,8 +34,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   })
 }
 
-export default async function TopicHubPage({ params }: { params: { slug: string } }) {
-  const topic = getTopic(params.slug)
+export default async function TopicHubPage({ params }: { params: Promise<{ slug: string }> }) {
+  const topic = getTopic((await params).slug)
   if (!topic) notFound()
 
   const content = await getTopicContent(topic)

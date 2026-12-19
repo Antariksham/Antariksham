@@ -6,8 +6,8 @@ import { ChevronLeft } from 'lucide-react'
 
 export const revalidate = 0
 
-export default async function EditLearnPage({ params }: { params: { id: string } }) {
-  const article = await getAdminKnowledgeById(params.id)
+export default async function EditLearnPage({ params }: { params: Promise<{ id: string }> }) {
+  const article = await getAdminKnowledgeById((await params).id)
   if (!article) notFound()
 
   return (
