@@ -1,8 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { siteConfig } from '@/config/site'
-import { getAllArticleSlugs }   from '@/modules/articles/services/getArticles'
-import { getAllMissionSlugs }   from '@/modules/missions/services/getMissions'
-import { getAllKnowledgeSlugs } from '@/modules/learn/services/getKnowledgeArticles'
+import { articleListEntries, contentEntries } from '@/modules/seo/sitemap'
+import { getSitemapRows } from '@/modules/seo/getSitemapRows'
 import { getAllAuthorSlugs }    from '@/modules/authors/services/getAuthors'
 import { TOPICS }               from '@/modules/explore/services/topics'
 
@@ -13,11 +12,9 @@ export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url.replace(/\/$/, '')
-  const now  = new Date()
 
   const STATIC: { path: string; priority: number; freq: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
     { path: '',                  priority: 1.0, freq: 'daily'   },
-    { path: '/articles',         priority: 0.9, freq: 'hourly'  },
     { path: '/missions',         priority: 0.8, freq: 'daily'   },
     { path: '/learn',            priority: 0.8, freq: 'weekly'  },
     { path: '/live',             priority: 0.7, freq: 'always'  },
@@ -37,23 +34,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/terms',            priority: 0.3, freq: 'yearly'  },
   ]
 
-  const [articleSlugs, missionSlugs, learnSlugs, authorSlugs] = await Promise.all([
-    getAllArticleSlugs().catch(() => []),
-    getAllMissionSlugs().catch(() => []),
-    getAllKnowledgeSlugs().catch(() => []),
+  const [articles, missions, learn, authorSlugs] = await Promise.all([
+    getSitemapRows('articles').catch(() => []),
+    getSitemapRows('missions').catch(() => []),
+    getSitemapRows('learn').catch(() => []),
     getAllAuthorSlugs().catch(() => []),
   ])
 
+  // Static pages and author profiles have no reliable edit timestamp.
   const staticRoutes: MetadataRoute.Sitemap = STATIC.map(s => ({
-    url: `${base}${s.path}`, lastModified: now, changeFrequency: s.freq, priority: s.priority,
+    url: base + s.path, changeFrequency: s.freq, priority: s.priority,
   }))
 
-  const dynamicRoutes: MetadataRoute.Sitemap = [
-    ...articleSlugs.map(slug => ({ url: `${base}/article/${slug}`, lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.8 })),
-    ...missionSlugs.map(slug => ({ url: `${base}/mission/${slug}`, lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.6 })),
-    ...learnSlugs.map(slug  => ({ url: `${base}/learn/${slug}`,     lastModified: now, changeFrequency: 'monthly' as const, priority: 0.6 })),
-    ...authorSlugs.map(slug => ({ url: `${base}/authors/${slug}`,   lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.4 })),
+  return [
+    ...staticRoutes,
+    ...articleListEntries(base),
+    ...contentEntries(base, 'articles', articles),
+    ...contentEntries(base, 'missions', missions),
+    ...contentEntries(base, 'learn', learn),
+    ...authorSlugs.map(slug => ({ url: `${base}/authors/${slug}`, changeFrequency: 'weekly' as const, priority: 0.4 })),
   ]
-
-  return [...staticRoutes, ...dynamicRoutes]
 }

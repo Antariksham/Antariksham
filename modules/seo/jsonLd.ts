@@ -1,3 +1,5 @@
+import { sectionHref, type LanguageCode } from '../../lib/i18n.ts'
+
 /**
  * Shared JSON-LD builders.
  *
@@ -132,6 +134,7 @@ export function buildFaqJsonLd(html: string): JsonLd | null {
 // ── Missions ─────────────────────────────────────────────────────────────────
 
 export interface MissionSeoInput {
+  language?: LanguageCode
   name:          string
   slug:          string
   description:   string
@@ -151,7 +154,7 @@ export interface MissionSeoInput {
  * `about` carries the destination so the page states what it is about.
  */
 export function buildMissionJsonLd(m: MissionSeoInput, site: SiteInfo): JsonLd {
-  const url = abs(site, `/mission/${m.slug}`)
+  const url = abs(site, sectionHref('missions', m.slug, m.language ?? 'en'))
   const sameAs = [m.website, m.wikipedia].filter((u): u is string => Boolean(u))
 
   return {
@@ -175,6 +178,7 @@ export function buildMissionJsonLd(m: MissionSeoInput, site: SiteInfo): JsonLd {
 // ── Learn ────────────────────────────────────────────────────────────────────
 
 export interface LearnSeoInput {
+  language?: LanguageCode
   title:           string
   slug:            string
   excerpt:         string
@@ -197,7 +201,7 @@ const EDUCATIONAL_LEVEL: Record<string, string> = {
  * already records.
  */
 export function buildLearnJsonLd(a: LearnSeoInput, site: SiteInfo): JsonLd {
-  const url = abs(site, `/learn/${a.slug}`)
+  const url = abs(site, sectionHref('learn', a.slug, a.language ?? 'en'))
   return {
     '@context': 'https://schema.org',
     '@type': 'LearningResource',

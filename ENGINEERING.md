@@ -42,6 +42,12 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The hourly sitemap includes both article listings and published Hindi versions
+of articles, missions and Learn pages. Language pairs share reciprocal `hreflang`
+links. Each content URL uses the latest applicable publication, creation or edit
+timestamp, including translation edits for Hindi. Static and author pages omit
+`lastmod` until reliable edit dates are available.
+
 ESLint 9.39.5 works with the existing Next.js 15 Core Web Vitals rules.
 The lockfile now resolves cross-spawn 7.1.2 and Sucrase 3.35.1. Sucrase
 uses tinyglobby, removing the old glob dependency from Tailwind's toolchain.
@@ -2308,8 +2314,7 @@ the `/admin/tags` screen):**
     chrome/labels stay English by design.
   - **Mission `timeline`** entries (structured JSON) are not yet translated —
     only name + description are. Can be added without a schema change.
-  - When a sitemap is added, include the `/hi/*` detail URLs for translated items
-    with `hreflang` alternates.
+  - Check indexing of the Hindi URLs in Search Console after deployment.
 
 **Editor experience follow-ups (Phase 1 upgrade shipped — see §2):**
 - Per-article SEO overrides (custom SEO title / meta description / social image /

@@ -1,3 +1,4 @@
+import { contentDate } from '@/modules/seo/contentDate'
 import { cache } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Article, ArticleCard, ArticleCategory, FeaturedImageMeta } from '@/types/article'
@@ -48,7 +49,7 @@ const ARTICLE_FULL_SELECT = `${ARTICLE_FULL_SELECT_BASE}, featured_image_meta`
 // translation" so the base English content is served unchanged.
 
 interface CardTranslation { title: string; excerpt: string | null }
-interface FullTranslation { language_code: string; title: string; excerpt: string | null; content: string | null }
+interface FullTranslation { language_code: string; updated_at: string; title: string; excerpt: string | null; content: string | null }
 
 // Card overlay (title/excerpt) for a page of articles, for one language.
 async function fetchCardTranslations(
@@ -75,7 +76,7 @@ async function fetchCardTranslations(
 async function fetchArticleTranslations(articleId: string): Promise<FullTranslation[]> {
   const { data, error } = await supabase
     .from('article_translations')
-    .select('language_code, title, excerpt, content')
+    .select('language_code, updated_at, title, excerpt, content')
     .eq('article_id', articleId)
     .eq('is_published', true)
 
@@ -287,7 +288,7 @@ function normalizeFullArticle(row: any, lang: LanguageCode, translations: FullTr
     status:        'published',
     articleType:   row.article_type,
     publishedAt:   row.published_at || null,
-    updatedAt:     row.updated_at || '',
+    updatedAt:     contentDate(row.updated_at, row.published_at, t?.updated_at) || '',
     featured:      row.featured || false,
     readingTime:   row.reading_time || 5,
     views:         row.views || 0,

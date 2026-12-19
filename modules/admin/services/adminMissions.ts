@@ -229,13 +229,14 @@ export async function updateAdminMission(id: string, p: MissionPayload): Promise
   const db = supabaseAdmin()
   await assertSlugAvailable(db, 'missions', p.slug, id)
 
+  const record = { ...baseMissionColumns(p), updated_at: new Date().toISOString() }
   const details = buildDetails(p)
   let { error }: { error: any } = await db.from('missions')
-    .update({ ...baseMissionColumns(p), details })
+    .update({ ...record, details })
     .eq('id', id)
 
   if (error && isMissingDetailsColumn(error)) {
-    ({ error } = await db.from('missions').update(baseMissionColumns(p)).eq('id', id))
+    ({ error } = await db.from('missions').update(record).eq('id', id))
   }
 
   if (error) {

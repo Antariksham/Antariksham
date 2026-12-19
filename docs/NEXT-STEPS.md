@@ -81,8 +81,8 @@ no RSS feed, no newsletter, no comments, no follow of any kind — a grep for
 `newsletter` or `subscribe` across `app/`, `modules/` and `components/` returns
 nothing. Every visit is terminal.
 
-- **RSS/Atom is an afternoon.** Add `app/feed.xml/route.ts` reusing exactly the
-  queries `app/sitemap.ts` already makes (`getAllArticleSlugs` and friends).
+- **RSS/Atom is an afternoon.** Add `app/feed.xml/route.ts` using the published
+  article query in `modules/articles/services/getArticles.ts`.
   Space readers genuinely still use feeds and aggregators discover sites through
   them. Link it from the footer and add `<link rel="alternate" type="application/rss+xml">`
   to the root layout metadata.
@@ -110,8 +110,7 @@ is effectively unreachable and uncrawlable.
   one fixed link rather than "the Hindi version of the page you are on", it is
   drawer-only, and there is still nowhere to go from `/hi/articles` except back
   into English. The real switch still needs the listing pages below.
-- **`/hi/*` URLs in `app/sitemap.ts` with `hreflang` alternates.** Right now no
-  translated page is in the sitemap at all, so none of it is indexed.
+- After deployment, check the bilingual sitemap and inspect a Hindi URL in Google Search Console.
 - Scope is content-only by design: site chrome and labels stay English.
 
 ### 2.3 No component or route tests

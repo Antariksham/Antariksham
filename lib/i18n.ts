@@ -93,6 +93,12 @@ export function articlesListHref(code: string): string {
   return sectionListHref('articles', code)
 }
 
+export const articleListLanguages = {
+  en: articlesListHref('en'),
+  hi: articlesListHref('hi'),
+  'x-default': articlesListHref(DEFAULT_LANGUAGE),
+}
+
 // Devanagari-first font stacks for Hindi. Prepend widely-installed Devanagari
 // faces (Android/Windows/Apple all ship one) ahead of the Latin stacks — no
 // webfont download, matching the project's system-font convention.

@@ -317,6 +317,7 @@ export async function updateAdminArticle(
   await assertSlugAvailable(db, 'articles', payload.slug, id)
 
   const row: Record<string, any> = {
+    updated_at:     new Date().toISOString(),
     title:          payload.title,
     slug:           payload.slug,
     excerpt:        payload.excerpt,
