@@ -64,7 +64,7 @@ export interface Article {
   updatedAt:     string
   featured:      boolean
   readingTime:   number
-  views:         number
+  views:         number | null  // null when public counts are hidden
   categories:    ArticleCategory[]
   /** Category name → its `categories.color`, for the ones that set one. The
    *  column was already being fetched and thrown away; the renderer fell back to

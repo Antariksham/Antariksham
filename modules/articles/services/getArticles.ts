@@ -34,9 +34,12 @@ const ARTICLE_CARD_SELECT_FILTERED = `
   article_categories!inner ( categories!inner ( name, slug, color ) )
 `
 
+// This switch only controls public reads. The admin queries and the view
+// increment below are independent of whether readers can see the count.
+const showViews = process.env.SHOW_ARTICLE_VIEWS === 'true'
 const ARTICLE_FULL_SELECT_BASE = `
   id, title, slug, excerpt, content, featured_image,
-  published_at, updated_at, reading_time, views, article_type, featured,
+  published_at, updated_at, reading_time, ${showViews ? 'views,' : ''} article_type, featured,
   authors ( id, slug, name, bio, avatar, social_links, featured ),
   article_categories ( categories ( name, slug, color ) ),
   article_tags ( tags ( name, slug ) ),
@@ -291,7 +294,7 @@ function normalizeFullArticle(row: any, lang: LanguageCode, translations: FullTr
     updatedAt:     contentDate(row.updated_at, row.published_at, t?.updated_at) || '',
     featured:      row.featured || false,
     readingTime:   row.reading_time || 5,
-    views:         row.views || 0,
+    views:         showViews ? (row.views ?? 0) : null,
     categories:    (row.article_categories || []).map((ac: any) => ac.categories?.name).filter(Boolean),
     categoryColors: categoryColorsFrom(row),
     tags:          (row.article_tags || []).map((at: any) => at.tags?.name).filter(Boolean),

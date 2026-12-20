@@ -25,7 +25,7 @@ function thumb(url: string): string {
 
 interface Props {
   pickerMode?: boolean
-  onPick?:     (url: string) => void
+  onPick?:     (url: string, item: MediaItem) => void
 }
 
 export function CloudinaryMediaPanel({ pickerMode, onPick }: Props) {
@@ -118,7 +118,7 @@ export function CloudinaryMediaPanel({ pickerMode, onPick }: Props) {
         error={error}
         pickerMode={pickerMode}
         deletingId={deleting}
-        onPick={it => onPick?.(it.url)}
+        onPick={it => onPick?.(it.url, it)}
         onDelete={handleDelete}
         hasMore={hasMore}
         loadingMore={loadingMore}

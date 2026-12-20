@@ -42,6 +42,13 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+Article images display the caption, a distinct credit and the copyright holder.
+Featured images use the saved article metadata. New inline images use the
+same formatting when inserted through either editor mode. Credits alone do
+not assert copyright. Article view totals remain in the admin article list
+on desktop and mobile. The public detail query omits the counter unless
+`SHOW_ARTICLE_VIEWS=true`. Counting and database grants are unchanged.
+
 The hourly sitemap includes both article listings and published Hindi versions
 of articles, missions and Learn pages. Language pairs share reciprocal `hreflang`
 links. Each content URL uses the latest applicable publication, creation or edit
@@ -998,7 +1005,7 @@ env vars are absent — unrelated to app code).
     `--reader-measure`) the article body reads with fallbacks — so defaults and
     the admin preview are byte-identical to before. Pure prefs model + mapping
     tested (`readerPrefs.ts`).
-  - **Reading statistics** — word count, reading time, views, publish + updated
+  - **Reading statistics** — word count, reading time, optional views, publish + updated
     dates, and a live **“% complete · min left”** in the preferences panel.
   - **Scroll behaviour** — smooth anchor scrolling (shared with the TOC),
     back-to-top, and **remember/resume last position** per slug
