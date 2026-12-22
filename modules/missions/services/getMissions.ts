@@ -1,9 +1,10 @@
+import { normalizeCards } from './missionCards'
 import { launchDay, readReview, reviewState, scheduleLabel } from './missionReview'
 import { contentDate } from '@/modules/seo/contentDate'
 import { cache } from 'react'
 import { supabase } from '@/lib/supabase'
 import type {
-  Mission, MissionCard, MissionStatus, MissionType,
+  Mission, MissionCard,
   MissionCollaborator, CollaboratorRole, AgencyRef,
 } from '@/types/mission'
 import { identityFromDetails } from './missionIdentity'
@@ -17,7 +18,7 @@ import { DEFAULT_LANGUAGE, isLanguageCode, type LanguageCode } from '@/lib/i18n'
 
 // Detects "column missions.details does not exist" so the public mission page
 // keeps rendering before migration 20260726140000_mission_details.sql is applied.
-function isMissingDetailsColumn(error: any): boolean {
+export function isMissingDetailsColumn(error: any): boolean {
   const msg = (error?.message || '').toLowerCase()
   return msg.includes('details') && (msg.includes('does not exist') || msg.includes('column') || error?.code === '42703')
 }
@@ -44,15 +45,15 @@ const MISSION_CARD_SELECT = `
 `
 
 // Fetch only review and short copy from details, avoiding galleries and timelines.
-function cardQuery(withReview: boolean, count: boolean) {
+function cardQuery(withReview: boolean) {
   const select = withReview ? MISSION_CARD_SELECT + ', review:details->review, summary:details->identity->>summary' : MISSION_CARD_SELECT
-  return supabase.from('missions').select(select, count ? { count: 'exact' } : {})
+  return supabase.from('missions').select(select)
 }
 
 type CardQuery = ReturnType<typeof cardQuery>
-async function fetchCards(configure: (query: CardQuery) => CardQuery, count = false) {
-  const result = await configure(cardQuery(true, count))
-  return isMissingDetailsColumn(result.error) ? await configure(cardQuery(false, count)) : result
+async function fetchCards(configure: (query: CardQuery) => CardQuery) {
+  const result = await configure(cardQuery(true))
+  return isMissingDetailsColumn(result.error) ? await configure(cardQuery(false)) : result
 }
 
 const MISSION_FULL_SELECT_BASE = `
@@ -62,50 +63,6 @@ const MISSION_FULL_SELECT_BASE = `
   space_agencies ( id, name, slug, short_name, country, logo_url, description, website_url )
 `
 const MISSION_FULL_SELECT = `${MISSION_FULL_SELECT_BASE}, details`
-
-export async function getMissions({
-  page    = 1,
-  perPage = 12,
-  status,
-  type,
-}: {
-  page?    : number
-  perPage? : number
-  status?  : MissionStatus
-  type?    : MissionType
-} = {}) {
-  const from = (page - 1) * perPage
-  const to   = from + perPage - 1
-
-  const { data, error, count } = await fetchCards(query => {
-    if (status) query = query.eq('status', status)
-    if (type) query = query.eq('mission_type', type)
-    return query.order('launch_date', { ascending: false, nullsFirst: false })
-      .order('id').range(from, to)
-  }, true)
-
-  if (error) {
-    console.error('getMissions error:', error)
-    return { unavailable: true, missions: [], total: 0, totalPages: 0 }
-  }
-
-  return {
-    unavailable: false,
-    missions:   normalizeCards(data || []),
-    total:      count || 0,
-    totalPages: Math.ceil((count || 0) / perPage),
-  }
-}
-
-export async function getFeaturedMissions(limit = 4): Promise<MissionCard[]> {
-  const { data, error } = await fetchCards(query => query
-    .eq('featured', true)
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit))
-
-  if (error) return []
-  return normalizeCards(data || [])
-}
 
 // Homepage "Active & Upcoming Missions" grid. Driven by status, NOT the
 // `featured` flag — `featured` is exclusive (only one row can hold it), so
@@ -240,28 +197,6 @@ export async function getRelatedMissions(
 }
 
 // ── Normalizers ───────────────────────────────────────────────
-
-function normalizeCards(rows: any[]): MissionCard[] {
-  return rows.map(row => {
-    const day = launchDay(row.launch_date)
-    const review = readReview(row.review, day)
-    return {
-      launchLabel:   scheduleLabel(review, day, row.status, reviewState(review)),
-      id:            row.id,
-      name:          row.name,
-      slug:          row.slug,
-      description:   (typeof row.summary === 'string' && row.summary.trim()) || row.description || '',
-      status:        row.status,
-      launchDate:    day || null,
-      missionType:   row.mission_type,
-      featuredImage: row.featured_image || null,
-      destination:   row.destination || null,
-      agency:        row.space_agencies
-        ? { name: row.space_agencies.name, shortName: row.space_agencies.short_name }
-        : null,
-    }
-  })
-}
 
 function normalizeFull(
   row: any,

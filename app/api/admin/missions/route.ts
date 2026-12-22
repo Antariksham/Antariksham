@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { emptyReview, parseReview, validateReview } from '@/modules/missions/services/missionReview'
 import { NextRequest, NextResponse } from 'next/server'
 import {
@@ -72,6 +73,7 @@ export async function POST(request: NextRequest) {
     const result = await createAdminMission(payload)
     if (!result) return NextResponse.json({ error: 'Failed to create mission' }, { status: 500 })
 
+    revalidateTag('mission-catalogue')
     const warnings = await collectWarnings(payload, issues, undefined)
     return NextResponse.json({ id: result.id, warnings }, { status: 201 })
   } catch (err) {
@@ -99,6 +101,7 @@ export async function PATCH(request: NextRequest) {
     const ok = await updateAdminMission(id, payload)
     if (!ok) return NextResponse.json({ error: 'Failed to update mission' }, { status: 500 })
 
+    revalidateTag('mission-catalogue')
     const warnings = await collectWarnings(payload, issues, id)
     return NextResponse.json({ success: true, warnings })
   } catch (err) {
@@ -116,6 +119,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const ok = await deleteAdminMission(id)
     if (!ok) return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
+    revalidateTag('mission-catalogue')
     return NextResponse.json({ success: true })
   } catch (err) {
     if (err instanceof SlugConflictError) return NextResponse.json({ error: err.message }, { status: 409 })

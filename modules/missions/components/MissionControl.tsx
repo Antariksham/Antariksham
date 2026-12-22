@@ -27,7 +27,7 @@ const FALLBACK_ICONS: Partial<Record<MissionCard['missionType'], typeof Satellit
   telescope: Telescope, crewed: Rocket, flyby: SatelliteDish,
 }
 
-function MissionImage({ mission, hero = false }: { mission: MissionCard; hero?: boolean }) {
+export function MissionImage({ mission, hero = false }: { mission: MissionCard; hero?: boolean }) {
   const [failed, setFailed] = useState(false)
   const src = mission.featuredImage
   const Icon = FALLBACK_ICONS[mission.missionType] || Satellite

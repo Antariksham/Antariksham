@@ -1,162 +1,190 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
-import type { MissionCard, MissionStatus } from '@/types/mission'
-import { statusMeta, legacyStatusFor } from '@/modules/missions/services/missionClassification'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MissionCard } from '@/types/mission'
+import { legacyStatusFor, statusMeta, typeLabel } from '../services/missionClassification'
 import type { MissionOverview } from '../services/missionControl'
-import { ControlHeader, MissionGridCard, MissionSpotlight, UpcomingMilestones } from './MissionControl'
+import {
+  comparisonSlugs, DEFAULT_QUERY, MAX_COMPARE, queryParams, readQuery,
+  type ExplorerCard, type ExplorerQuery, type Results,
+} from '../services/explorerQuery'
+import { ControlHeader, MissionGridCard, MissionImage, MissionSpotlight, UpcomingMilestones } from './MissionControl'
+import { CompareButton, MissionComparison } from './MissionComparison'
+import { ExplorerToolbar } from './ExplorerToolbar'
 import css from './MissionControl.module.css'
-
-const STATUSES: { value: MissionStatus | 'all'; label: string }[] = [
-  { value: 'all',            label: 'All'           },
-  { value: 'active',         label: 'Active'        },
-  { value: 'upcoming',       label: 'Upcoming'      },
-  { value: 'in-development', label: 'In Development'},
-  { value: 'completed',      label: 'Completed'     },
-]
-
-const PER_PAGE = 12
+import styles from './Explorer.module.css'
 
 interface Props {
   overview: MissionOverview | null
-  unavailable: boolean
-  missions: MissionCard[]
   featured: MissionCard[]
-  total:    number
+  query: ExplorerQuery
+  initial: Results | null
 }
 
-function buildQuery(page: number, status: MissionStatus | 'all') {
-  const params = new URLSearchParams({ page: String(page), perPage: String(PER_PAGE) })
-  if (status !== 'all') params.set('status', status)
-  return params.toString()
+function updateUrl(query: ExplorerQuery, slugs: string[], replace: boolean) {
+  const url = new URL(window.location.href)
+  url.search = queryParams(query, slugs).toString()
+  if (url.href === window.location.href) return
+  if (replace) window.history.replaceState(null, '', url)
+  else window.history.pushState(null, '', url)
 }
 
-export function MissionsPage({ missions: initialMissions, total: initialTotal, unavailable, featured, overview }: Props) {
-  const [activeStatus, setActiveStatus] = useState<MissionStatus | 'all'>('all')
-
-  // Infinite scroll seeded with the SSR'd first page; the status filter is
-  // applied at the database (see /api/missions) so we only load matching rows.
-  const [missions, setMissions] = useState<MissionCard[]>(initialMissions)
-  const [page,     setPage]     = useState(1)
-  const [total,    setTotal]    = useState(initialTotal)
-  const [loading,  setLoading]  = useState(false)
-
-  const [failed, setFailed] = useState(unavailable)
+export function MissionsPage({ query: seed, initial, featured, overview }: Props) {
+  const [query, setQuery] = useState(seed)
+  const [results, setResults] = useState(initial)
+  const [selected, setSelected] = useState(initial?.selected || [])
+  const [comparing, setComparing] = useState(selected.length >= 2)
+  const [pending, setPending] = useState(0)
+  const [failed, setFailed] = useState(initial ? 0 : 1)
   const request = useRef<AbortController | null>(null)
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
-  const reachedEnd = missions.length >= total
+  const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const sentinel = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => () => request.current?.abort(), [])
-
-  const load = useCallback(async (next: number, status: typeof activeStatus) => {
-    if (next > 1 && request.current) return
+  const load = useCallback((filters: ExplorerQuery, page: number, typing = false, compare: string[] = []) => {
+    if (page > 1 && request.current) return
     request.current?.abort()
+    clearTimeout(debounce.current)
     const controller = new AbortController()
     request.current = controller
-    setLoading(true)
-    setFailed(false)
-    if (next === 1) {
-      setMissions([])
-      setPage(1)
-      setTotal(0)
-    }
-    try {
-      const res = await fetch(`/api/missions?${buildQuery(next, status)}`, { signal: controller.signal })
-      if (!res.ok) throw new Error('Mission request failed')
-      const data = await res.json()
-      if (controller.signal.aborted) return
-      const incoming: MissionCard[] = data.missions
-      setMissions(prev => {
-        if (next === 1) return incoming
-        const seen = new Set(prev.map(m => m.id))
-        return [...prev, ...incoming.filter(m => !seen.has(m.id))]
-      })
-      setPage(next)
-      setTotal(data.total)
-    } catch {
-      if (!controller.signal.aborted) setFailed(true)
-    } finally {
-      if (request.current === controller) {
-        request.current = null
-        setLoading(false)
+    setPending(page)
+    setFailed(0)
+    const run = async () => {
+      try {
+        const params = queryParams(filters, compare)
+        params.set('page', String(page))
+        const response = await fetch('/api/missions?' + params, { signal: controller.signal })
+        if (!response.ok) throw new Error('Unable to load missions')
+        const next: Results = await response.json()
+        if (controller.signal.aborted) return
+        setResults(previous => {
+          if (!previous || page === 1) return next
+          const seen = new Set(previous.missions.map(m => m.id))
+          const more = next.missions.filter(m => !seen.has(m.id))
+          return { ...next, missions: [...previous.missions, ...more] }
+        })
+        if (compare.length) {
+          setSelected(next.selected)
+          setComparing(next.selected.length >= 2)
+        }
+      } catch {
+        if (!controller.signal.aborted) setFailed(page)
+      } finally {
+        if (request.current === controller) {
+          request.current = null
+          setPending(0)
+        }
       }
     }
+    if (typing) debounce.current = setTimeout(run, 220)
+    else void run()
   }, [])
 
   useEffect(() => {
-    const el = sentinelRef.current
-    if (!el || failed || loading || reachedEnd) return
-    const obs = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting) load(page + 1, activeStatus)
-    }, { rootMargin: '600px' })
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [load, activeStatus, failed, loading, reachedEnd, page])
+    const restore = () => {
+      const params = new URLSearchParams(location.search)
+      const restored = readQuery(params)
+      setQuery(restored)
+      setComparing(false)
+      load(restored, 1, false, comparisonSlugs(params))
+    }
+    window.addEventListener('popstate', restore)
+    return () => {
+      window.removeEventListener('popstate', restore)
+      clearTimeout(debounce.current)
+      request.current?.abort()
+    }
+  }, [load])
 
-  const switching = loading && missions.length === 0
+  const more = !!results && results.missions.length < results.total
+  useEffect(() => {
+    const node = sentinel.current
+    if (!node || pending || failed || !more || !results || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) load(query, results.page + 1)
+    }, { rootMargin: '450px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [failed, load, more, pending, query, results])
 
+  const change = (patch: Partial<ExplorerQuery>, typing = false) => {
+    const next = { ...query, ...patch }
+    if (next.view === 'timeline' && next.sort !== 'oldest') next.sort = 'newest'
+    if (patch.q && !query.q && next.view !== 'timeline') next.sort = 'relevance'
+    setQuery(next)
+    updateUrl(next, [], typing && !!query.q)
+    if (patch.view && Object.keys(patch).length === 1 && next.sort === query.sort && !failed) return
+    load(next, 1, typing)
+  }
+
+  const toggle = (card: ExplorerCard) => {
+    setSelected(previous => previous.some(m => m.id === card.id)
+      ? previous.filter(m => m.id !== card.id)
+      : previous.length < MAX_COMPARE ? [...previous, card] : previous)
+  }
+
+  const setOpen = (value: boolean) => {
+    setComparing(value)
+    updateUrl(query, value ? selected.map(m => m.slug) : [], true)
+  }
+
+  const missions = results?.missions ?? []
+  const grid = query.view === 'grid'
+  const timeline = query.view === 'timeline'
   return (
     <div className={`container ${css.page}`}>
       <ControlHeader overview={overview} />
       <MissionSpotlight slides={featured} />
       {!!overview?.milestones.length && <UpcomingMilestones overview={overview} />}
-      <section aria-labelledby="directory-heading" aria-busy={loading}>
-        <div className={`section-head ${css.toolbar}`}>
-          <h2 id="directory-heading" className="section-title">Mission directory</h2>
-          <div className={`tags-row ${css.filters}`} role="group" aria-label="Filter by mission status">
-            {STATUSES.map(s => (
-              <button
-                key={s.value}
-                aria-pressed={activeStatus === s.value}
-                className={`tag ${activeStatus === s.value ? 'active' : ''}`}
-                onClick={() => {
-                  const status = activeStatus === s.value ? 'all' : s.value
-                  if (status === activeStatus) return
-                  setActiveStatus(status)
-                  load(1, status)
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {switching ? (
-          <p style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)', fontSize: '0.9rem', letterSpacing: '0.05em' }}>Loading…</p>
-        ) : missions.length === 0 && failed ? null : missions.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 0' }}>
-            <p style={{ color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
-              {activeStatus === 'all' ? 'No missions found.' : 'No missions with this status.'}
-            </p>
+      <section id="explorer" className={styles.explorer} aria-labelledby="directory-heading" aria-busy={!!pending}>
+        <ExplorerToolbar query={query} facets={results?.facets} total={failed === 1 ? null : results?.total ?? null}
+          change={change} busy={pending === 1} />
+        {pending === 1 ? (
+          <div className={styles.loading} aria-hidden />
+        ) : failed === 1 ? null : !missions.length ? (
+          <div className={styles.empty}>
+            <h3>No missions found</h3>
+            <p>Try a different name or remove a filter.</p>
+            <button className="btn btn-outline" onClick={() => change(DEFAULT_QUERY)}>Reset explorer</button>
           </div>
         ) : (
           <>
-            <div className={`grid-3 ${css.grid}`}>
-              {missions.map(mission => <MissionGridCard key={mission.id} mission={mission} />)}
+            <div className={grid ? `grid-3 ${css.grid}` : timeline ? styles.timeline : styles.rows}>
+              {missions.map((mission, i) => (
+                <div className={styles.item} key={mission.id}>
+                  {timeline && missions[i - 1]?.year !== mission.year && <h3>{mission.year || 'Date unknown'}</h3>}
+                  <div className={grid ? styles.tile : styles.row}>
+                    {grid ? <MissionGridCard mission={mission} /> : (
+                      <a href={`/mission/${mission.slug}`}>
+                        <div className={styles.thumb}><MissionImage mission={mission} /></div>
+                        <div className={styles.name}>
+                          <strong>{mission.name}</strong>
+                          <span>{[mission.agency?.shortName, typeLabel(mission.missionType), mission.destination].filter(Boolean).join(' · ')}</span>
+                        </div>
+                        <div className={styles.date}>
+                          <StatusBadge status={mission.status} />
+                          <span>{mission.launchLabel || 'Date unknown'}</span>
+                        </div>
+                      </a>
+                    )}
+                    <CompareButton card={mission} selected={selected} toggle={toggle} />
+                  </div>
+                </div>
+              ))}
             </div>
-
-            {/* Infinite scroll: sentinel triggers the next page while more remain */}
-            {!reachedEnd && <div ref={sentinelRef} aria-hidden style={{ height: '1px' }} />}
-
-            {loading && (
-              <p style={{ textAlign: 'center', marginTop: '2.5rem', color: 'var(--text-muted)', fontSize: '0.85rem', letterSpacing: '0.05em' }}>
-                Loading more…
-              </p>
-            )}
-            {reachedEnd && (
-              <p style={{ textAlign: 'center', marginTop: '2.5rem', color: 'var(--text-muted)', fontSize: '0.85rem', letterSpacing: '0.05em' }}>
-                You&rsquo;ve reached the end · {total} mission{total !== 1 ? 's' : ''}
-              </p>
-            )}
+            {more && !failed && <div ref={sentinel} className={styles.more}>
+              <button className="btn btn-outline" disabled={!!pending} onClick={() => load(query, results.page + 1)}>
+                {pending ? 'Loading…' : 'Load more missions'}
+              </button>
+            </div>}
           </>
         )}
-        {failed && (
-          <div role="alert" style={{ textAlign: 'center', padding: '32px 0' }}>
-            <p>{missions.length ? 'Could not load more missions.' : 'Mission data is temporarily unavailable.'}</p>
-            <button className="btn btn-outline" onClick={() => load(missions.length ? page + 1 : 1, activeStatus)}>Try again</button>
+        {!!failed && (
+          <div className={styles.empty} role="alert">
+            <p>{failed > 1 ? 'Could not load more missions.' : 'Mission data is temporarily unavailable.'}</p>
+            <button className="btn btn-outline" onClick={() => initial ? load(query, failed) : location.reload()}>Try again</button>
           </div>
         )}
+        <MissionComparison selected={selected} open={comparing} setOpen={setOpen} toggle={toggle} clear={() => setSelected([])} />
       </section>
       {!overview?.milestones.length && <UpcomingMilestones overview={overview} />}
     </div>

@@ -117,15 +117,6 @@
 .page :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .hero :focus-visible { outline-color: var(--mission-blue); }
 
-.page .toolbar { margin: 42px 0 22px; }
-.toolbar h2 { letter-spacing: -.035em; font-size: 1.58rem; }
-.filters button {
-  background: transparent; color: var(--dim); font-weight: 550;
-  padding: 8px 15px; min-height: 38px;
-}
-.filters button:hover, .filters button[aria-pressed="true"] {
-  background: var(--accent-dim); border-color: var(--accent); color: var(--white);
-}
 .page .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 .grid .card { background: var(--surface); border-radius: 14px; }
 .photo { aspect-ratio: 1.85; }
@@ -183,9 +174,6 @@
   .hero .cta { font-size: .85rem; padding: 12px 14px; gap: 8px; }
   .controls { right: 18px; bottom: 24px; gap: 5px; }
   .controls > span { display: none; }
-  .filters { gap: 6px; }
-  .filters button { padding: 7px 12px; font-size: .8rem; }
-  .page .toolbar { margin: 30px 0 16px; }
   .bar { gap: 12px; }
 }
 @media (max-width: 620px) {
