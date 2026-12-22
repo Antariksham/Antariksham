@@ -65,23 +65,19 @@ export function isLaunchEmpty(l: MissionLaunch): boolean {
   return LAUNCH_TEXT_FIELDS.every(f => !l[f]) && l.success === 'unknown' && !l.countdown
 }
 
-/**
- * Best-effort target timestamp for the countdown: the launch window start if
- * set, else the base launch date combined with the launch time. Returns null
- * when nothing usable is available.
- */
+// A window opening is not a liftoff. Only count down to an explicit instant.
+// Unzoned legacy values remain available for display and editorial review.
 export function launchTargetTimestamp(launchDate: string, launch: MissionLaunch): number | null {
-  if (launch.windowStart) {
-    const t = Date.parse(launch.windowStart)
-    if (!Number.isNaN(t)) return t
-  }
-  const d = (launchDate || '').trim()
-  if (!d) return null
-  const time = launch.time.trim()
-  const hm = time.match(/^(\d{1,2}):(\d{2})/)
-  const iso = hm ? `${d}T${hm[1].padStart(2, '0')}:${hm[2]}:00` : `${d}T00:00:00`
-  const t = Date.parse(iso)
-  return Number.isNaN(t) ? null : t
+  const day = launchDate.trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const midnight = Date.parse(day + 'T00:00:00Z')
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return null
+
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*(UTC|GMT|Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/i.exec(launch.time.trim())
+  if (!match) return null
+  const [, hours, minutes, seconds = '00', zone] = match
+  const offset = /^[+-]/.test(zone) ? zone : 'Z'
+  return Date.parse(day + 'T' + hours.padStart(2, '0') + ':' + minutes + ':' + seconds + offset)
 }
 
 // ── Validation ───────────────────────────────────────────────────────
@@ -98,6 +94,9 @@ export function validateLaunch(launch: MissionLaunch, launchDate: string): Field
 
   if (!isHttpUrl(launch.livestreamUrl))
     issues.push({ field: 'livestreamUrl', level: 'error', message: 'Launch Livestream URL must be a valid URL (https://…).' })
+
+  if (launch.countdown && launchTargetTimestamp(launchDate, launch) === null)
+    issues.push({ field: 'time', level: 'warning', message: 'Countdown hidden. Enter a launch date and a time with a zone such as 14:30 UTC or 20:00 +05:30.' })
 
   const { windowStart, windowEnd } = launch
   if (windowStart && windowEnd && windowStart > windowEnd)

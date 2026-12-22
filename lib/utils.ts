@@ -5,6 +5,8 @@ export function cn(...classes: (string | undefined | null | boolean)[]) {
 export function formatDate(dateString: string): string {
   const date = new Date(dateString)
   return date.toLocaleDateString('en-US', {
+    // A calendar date has no local timezone offset.
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(dateString) ? 'UTC' : undefined,
     year:  'numeric',
     month: 'long',
     day:   'numeric',

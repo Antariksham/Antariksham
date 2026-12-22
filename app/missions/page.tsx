@@ -12,7 +12,7 @@ export const metadata: Metadata = buildPageMetadata({
 export const revalidate = 600
 
 export default async function MissionsRoute() {
-  const [{ missions, total }, featured] = await Promise.all([
+  const [{ missions, total, unavailable }, featured] = await Promise.all([
     getMissions({ page: 1, perPage: 12 }),
     getFeaturedMissions(4),
   ])
@@ -22,6 +22,7 @@ export default async function MissionsRoute() {
       missions={missions}
       featured={featured}
       total={total}
+      unavailable={unavailable}
     />
   )
 }

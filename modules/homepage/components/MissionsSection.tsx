@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { formatDate } from '@/lib/utils'
 import type { MissionCard } from '@/types/mission'
 import { SmartImage, CARD_IMAGE_SIZES, CARD_IMAGE_W, CARD_IMAGE_H } from '@/components/ui/SmartImage'
 
@@ -17,7 +16,7 @@ const TYPE_LABEL: Record<string, string> = {
   lander: 'Lander', rover: 'Rover', 'sample-return': 'Sample Return', telescope: 'Telescope',
 }
 
-interface Props { missions: MissionCard[] }
+interface Props { missions: MissionCard[] | null }
 
 export function MissionsSection({ missions }: Props) {
   return (
@@ -30,7 +29,9 @@ export function MissionsSection({ missions }: Props) {
         <Link href="/missions" className="btn btn-outline">All missions</Link>
       </div>
 
-      {missions.length === 0 ? (
+      {missions === null ? (
+        <p role="status">Mission data is temporarily unavailable. <Link href="/missions">Try the mission directory</Link></p>
+      ) : missions.length === 0 ? (
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No missions tracked yet.</p>
       ) : (
         <div className="grid-3 home-missions">
@@ -54,7 +55,7 @@ export function MissionsSection({ missions }: Props) {
                       <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: statusColor, display: 'inline-block' }} />
                       {mission.status.replace('-', ' ')}
                     </span>
-                    {mission.launchDate && <span>{formatDate(mission.launchDate)}</span>}
+                    {mission.launchLabel && <span>{mission.launchLabel}</span>}
                     {mission.missionType && TYPE_LABEL[mission.missionType] && (
                       <span>{TYPE_LABEL[mission.missionType]}</span>
                     )}

@@ -1,3 +1,5 @@
+import type { MissionReview, ReviewState } from '@/types/mission'
+import { emptyReview, parseReview, launchDay, readReview, reviewState, scheduleLabel } from '@/modules/missions/services/missionReview'
 import { supabaseAdmin } from '@/lib/supabase'
 import { enforceSingleFeatured } from './featuredExclusive'
 import { assertSlugAvailable, isUniqueViolation, SlugConflictError } from './adminErrors'
@@ -36,6 +38,8 @@ function isMissingDetailsColumn(error: any): boolean {
 }
 
 export interface AdminMissionRow {
+  reviewState: ReviewState
+  launchLabel: string
   id:            string
   name:          string
   slug:          string
@@ -57,34 +61,39 @@ export async function getAdminMissions({
   const from = (page - 1) * perPage
   const to   = from + perPage - 1
 
-  let query = db
-    .from('missions')
-    .select(
-      `id, name, slug, status, mission_type, destination,
-       launch_date, featured, updated_at,
-       space_agencies ( name )`,
-      { count: 'exact' }
-    )
-    .order('updated_at', { ascending: false })
-    .range(from, to)
+  function query(withReview: boolean) {
+    let q = db.from('missions')
+      .select(`id, name, slug, status, mission_type, destination, launch_date, featured, updated_at,
+        space_agencies ( name )${withReview ? ', review:details->review' : ''}`, { count: 'exact' })
+      .order('updated_at', { ascending: false })
+      .range(from, to)
+    if (status && status !== 'all') q = q.eq('status', status)
+    if (search) q = q.ilike('name', `%${search}%`)
+    return q
+  }
+  let result = await query(true)
+  if (isMissingDetailsColumn(result.error)) result = await query(false)
+  const { data, error, count } = result
+  if (error) throw new Error('Unable to load missions.')
 
-  if (status && status !== 'all') query = query.eq('status', status)
-  if (search) query = query.ilike('name', `%${search}%`)
-
-  const { data, error, count } = await query
-  if (error) { console.error('getAdminMissions error:', error); return { rows: [], total: 0, totalPages: 0 } }
-
-  const rows: AdminMissionRow[] = (data || []).map((r: any) => ({
-    id: r.id, name: r.name, slug: r.slug, status: r.status,
-    missionType: r.mission_type, destination: r.destination || null,
-    launchDate: r.launch_date || null, featured: r.featured || false,
-    agencyName: r.space_agencies?.name || null, updatedAt: r.updated_at,
-  }))
+  const rows: AdminMissionRow[] = (data || []).map((r: any) => {
+    const day = launchDay(r.launch_date)
+    const review = readReview(r.review, day)
+    const state = reviewState(review)
+    return {
+      reviewState: state, launchLabel: scheduleLabel(review, day, r.status, state),
+      id: r.id, name: r.name, slug: r.slug, status: r.status,
+      missionType: r.mission_type, destination: r.destination || null,
+      launchDate: day || null, featured: r.featured || false,
+      agencyName: r.space_agencies?.name || null, updatedAt: r.updated_at,
+    }
+  })
 
   return { rows, total: count || 0, totalPages: Math.ceil((count || 0) / perPage) }
 }
 
 export interface AdminMissionFull {
+  review: MissionReview
   id: string; name: string; slug: string; description: string
   agencyId: string; status: MissionStatus; missionType: MissionType
   destination: string; launchDate: string; featuredImage: string | null
@@ -113,21 +122,23 @@ export async function getAdminMissionById(id: string): Promise<AdminMissionFull 
     .from('missions')
     .select(`${baseCols}, details`)
     .eq('id', id)
-    .single()
+    .maybeSingle()
 
   // Degrade gracefully if the details migration hasn't been applied yet.
   if (error && isMissingDetailsColumn(error)) {
-    ({ data, error } = await db.from('missions').select(baseCols).eq('id', id).single())
+    ({ data, error } = await db.from('missions').select(baseCols).eq('id', id).maybeSingle())
   }
 
-  if (error || !data) return null
+  if (error) throw new Error('Unable to load mission.')
+  if (!data) return null
   return {
     id: data.id, name: data.name, slug: data.slug,
     description: data.description || '', agencyId: data.agency_id || '',
     status: data.status, missionType: data.mission_type,
-    destination: data.destination || '', launchDate: data.launch_date || '',
+    destination: data.destination || '', launchDate: launchDay(data.launch_date),
     featuredImage: data.featured_image || null, featured: data.featured || false,
     timeline: normalizeTimeline(data.timeline),
+    review: parseReview(data.details?.review) || emptyReview(),
     identity: identityFromDetails(data.details),
     classification: effectiveClassification(
       (data.details as any)?.classification,
@@ -141,6 +152,7 @@ export async function getAdminMissionById(id: string): Promise<AdminMissionFull 
 }
 
 export interface MissionPayload {
+  review: MissionReview
   name: string; slug: string; description: string; agencyId: string | null
   launchDate: string | null; featuredImage: string | null
   featured: boolean; timeline: MissionTimeline[]
@@ -199,6 +211,8 @@ function buildDetails(p: MissionPayload): MissionDetails {
   // Enhanced media (Feature 7).
   const media = normalizeMedia(p.media || emptyMedia())
   if (!isMediaEmpty(media)) details.media = media
+  if (p.review.sources.length || p.review.schedule !== 'unspecified' || p.review.reviewedOn)
+    details.review = p.review
   return details
 }
 
@@ -212,7 +226,7 @@ export async function createAdminMission(p: MissionPayload): Promise<{ id: strin
     .select('id').single()
 
   // Retry without `details` if the column isn't there yet (core mission still saves).
-  if (error && isMissingDetailsColumn(error)) {
+  if (error && !details.review && isMissingDetailsColumn(error)) {
     ({ data, error } = await db.from('missions').insert(baseMissionColumns(p)).select('id').single())
   }
 
@@ -235,7 +249,7 @@ export async function updateAdminMission(id: string, p: MissionPayload): Promise
     .update({ ...record, details })
     .eq('id', id)
 
-  if (error && isMissingDetailsColumn(error)) {
+  if (error && !details.review && isMissingDetailsColumn(error)) {
     ({ error } = await db.from('missions').update(record).eq('id', id))
   }
 

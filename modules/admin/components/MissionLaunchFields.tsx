@@ -70,7 +70,7 @@ export function MissionLaunchFields({ value, onChange, launchDate, onLaunchDateC
           </div>
         </div>
         <div>
-          <SubLabel hint="Show a live countdown on the public page.">Countdown Support</SubLabel>
+          <SubLabel hint="Use a confirmed date and time with a zone (14:30 UTC or 20:00 +05:30). A launch window alone cannot start a countdown.">Countdown Support</SubLabel>
           <Toggle on={value.countdown} onToggle={() => set('countdown', !value.countdown)} label="Enable countdown" />
         </div>
       </Row2>

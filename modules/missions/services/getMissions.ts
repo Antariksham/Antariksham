@@ -1,3 +1,4 @@
+import { launchDay, readReview, reviewState, scheduleLabel } from './missionReview'
 import { contentDate } from '@/modules/seo/contentDate'
 import { cache } from 'react'
 import { supabase } from '@/lib/supabase'
@@ -42,6 +43,18 @@ const MISSION_CARD_SELECT = `
   space_agencies ( name, short_name )
 `
 
+// Only fetch the review subtree on cards, avoiding large galleries and timelines.
+function cardQuery(withReview: boolean, count: boolean) {
+  const select = withReview ? MISSION_CARD_SELECT + ', review:details->review' : MISSION_CARD_SELECT
+  return supabase.from('missions').select(select, count ? { count: 'exact' } : {})
+}
+
+type CardQuery = ReturnType<typeof cardQuery>
+async function fetchCards(configure: (query: CardQuery) => CardQuery, count = false) {
+  const result = await configure(cardQuery(true, count))
+  return isMissingDetailsColumn(result.error) ? await configure(cardQuery(false, count)) : result
+}
+
 const MISSION_FULL_SELECT_BASE = `
   id, name, slug, description, status, launch_date,
   mission_type, featured_image, destination, featured,
@@ -64,23 +77,20 @@ export async function getMissions({
   const from = (page - 1) * perPage
   const to   = from + perPage - 1
 
-  let query = supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT, { count: 'exact' })
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .range(from, to)
-
-  if (status) query = query.eq('status', status)
-  if (type)   query = query.eq('mission_type', type)
-
-  const { data, error, count } = await query
+  const { data, error, count } = await fetchCards(query => {
+    if (status) query = query.eq('status', status)
+    if (type) query = query.eq('mission_type', type)
+    return query.order('launch_date', { ascending: false, nullsFirst: false })
+      .order('id').range(from, to)
+  }, true)
 
   if (error) {
     console.error('getMissions error:', error)
-    return { missions: [], total: 0, totalPages: 0 }
+    return { unavailable: true, missions: [], total: 0, totalPages: 0 }
   }
 
   return {
+    unavailable: false,
     missions:   normalizeCards(data || []),
     total:      count || 0,
     totalPages: Math.ceil((count || 0) / perPage),
@@ -88,12 +98,10 @@ export async function getMissions({
 }
 
 export async function getFeaturedMissions(limit = 4): Promise<MissionCard[]> {
-  const { data, error } = await supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
+  const { data, error } = await fetchCards(query => query
     .eq('featured', true)
     .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit)
+    .limit(limit))
 
   if (error) return []
   return normalizeCards(data || [])
@@ -106,29 +114,25 @@ export async function getFeaturedMissions(limit = 4): Promise<MissionCard[]> {
 // featured for the hero. Active/upcoming missions come first; if there aren't
 // enough to fill the grid, it tops up with the most recent missions of any
 // status so the section never looks sparse.
-export async function getActiveMissions(limit = 4): Promise<MissionCard[]> {
-  const { data, error } = await supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
+export async function getActiveMissions(limit = 4): Promise<MissionCard[] | null> {
+  const { data, error } = await fetchCards(query => query
     .in('status', ['active', 'upcoming'])
     .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit)
+    .limit(limit))
 
-  if (error) return []
+  if (error) return null
   const primary = data || []
   if (primary.length >= limit) return normalizeCards(primary)
 
   // Top up with the most recent missions of any other status.
   const excludeIds = primary.map((m: any) => m.id)
-  let fill = supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
-    .not('status', 'in', '(active,upcoming)')
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit - primary.length)
-  if (excludeIds.length) fill = fill.not('id', 'in', `(${excludeIds.join(',')})`)
-
-  const { data: extra } = await fill
+  const { data: extra, error: fillError } = await fetchCards(query => {
+    if (excludeIds.length) query = query.not('id', 'in', `(${excludeIds.join(',')})`)
+    return query.not('status', 'in', '(active,upcoming)')
+      .order('launch_date', { ascending: false, nullsFirst: false })
+      .limit(limit - primary.length)
+  })
+  if (fillError && !primary.length) return null
   return normalizeCards([...primary, ...(extra || [])])
 }
 
@@ -141,14 +145,18 @@ export const getMissionBySlug = cache(async (
     .from('missions')
     .select(MISSION_FULL_SELECT)
     .eq('slug', slug)
-    .single()
+    .maybeSingle()
 
   // Degrade gracefully if the details migration hasn't been applied yet.
   if (error && isMissingDetailsColumn(error)) {
-    ({ data, error } = await supabase.from('missions').select(MISSION_FULL_SELECT_BASE).eq('slug', slug).single())
+    ({ data, error } = await supabase.from('missions').select(MISSION_FULL_SELECT_BASE).eq('slug', slug).maybeSingle())
   }
 
-  if (error || !data) return null
+  if (error) {
+    console.error('Mission lookup failed', error.code)
+    throw new Error('Mission temporarily unavailable')
+  }
+  if (!data) return null
 
   const [translations, collaborators] = await Promise.all([
     fetchMissionTranslations(data.id),
@@ -210,12 +218,10 @@ export async function getRelatedMissions(
   limit = 3,
   lang: LanguageCode = DEFAULT_LANGUAGE,
 ): Promise<MissionCard[]> {
-  const { data, error } = await supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
+  const { data, error } = await fetchCards(query => query
     .neq('id', missionId)
     .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit)
+    .limit(limit))
 
   if (error) return []
   const cards = normalizeCards(data || [])
@@ -236,20 +242,25 @@ export async function getRelatedMissions(
 // ── Normalizers ───────────────────────────────────────────────
 
 function normalizeCards(rows: any[]): MissionCard[] {
-  return rows.map(row => ({
-    id:            row.id,
-    name:          row.name,
-    slug:          row.slug,
-    description:   row.description || '',
-    status:        row.status,
-    launchDate:    row.launch_date || null,
-    missionType:   row.mission_type,
-    featuredImage: row.featured_image || null,
-    destination:   row.destination || null,
-    agency:        row.space_agencies
-      ? { name: row.space_agencies.name, shortName: row.space_agencies.short_name }
-      : null,
-  }))
+  return rows.map(row => {
+    const day = launchDay(row.launch_date)
+    const review = readReview(row.review, day)
+    return {
+      launchLabel:   scheduleLabel(review, day, row.status, reviewState(review)),
+      id:            row.id,
+      name:          row.name,
+      slug:          row.slug,
+      description:   row.description || '',
+      status:        row.status,
+      launchDate:    day || null,
+      missionType:   row.mission_type,
+      featuredImage: row.featured_image || null,
+      destination:   row.destination || null,
+      agency:        row.space_agencies
+        ? { name: row.space_agencies.name, shortName: row.space_agencies.short_name }
+        : null,
+    }
+  })
 }
 
 function normalizeFull(
@@ -258,6 +269,9 @@ function normalizeFull(
   translations: MissionTranslation[] = [],
   collaborators: MissionCollaborator[] = [],
 ): Mission {
+  const day = launchDay(row.launch_date)
+  const review = readReview(row.details?.review, day)
+  const state = reviewState(review)
   const ag = row.space_agencies
   const t = lang !== DEFAULT_LANGUAGE ? translations.find(x => x.language_code === lang) || null : null
   const served: LanguageCode = t ? lang : DEFAULT_LANGUAGE
@@ -266,12 +280,14 @@ function normalizeFull(
     .filter((c): c is LanguageCode => isLanguageCode(c) && c !== DEFAULT_LANGUAGE)
   return {
     id:            row.id,
+    review, reviewState: state,
+    launchLabel:   scheduleLabel(review, day, row.status, state),
     name:          t?.name || row.name,
     slug:          row.slug,
     agencyId:      row.agency_id || '',
     description:   (t?.description ?? row.description) || '',
     status:        row.status,
-    launchDate:    row.launch_date || null,
+    launchDate:    day || null,
     missionType:   row.mission_type,
     featuredImage: row.featured_image || null,
     destination:   row.destination || null,

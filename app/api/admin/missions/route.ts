@@ -1,3 +1,4 @@
+import { emptyReview, parseReview, validateReview } from '@/modules/missions/services/missionReview'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   createAdminMission,
@@ -45,6 +46,7 @@ function validateAll(payload: MissionPayload) {
     ...validateTimeline(payload.timeline),
     ...validateLaunch(payload.launch, payload.launchDate || ''),
     ...validateMedia(payload.media),
+    ...validateReview(payload.review, payload.launchDate || ''),
   ]
 }
 
@@ -59,7 +61,10 @@ const TYPES: MissionType[] = [
 export async function POST(request: NextRequest) {
   if (!(await getAdminUser())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const payload = buildPayload(await request.json())
+    const body = await request.json()
+    const review = body.review === undefined ? emptyReview() : parseReview(body.review)
+    if (!review) return NextResponse.json({ error: 'Invalid mission review or source list.' }, { status: 400 })
+    const payload = buildPayload(body, review)
     const issues  = validateAll(payload)
     if (hasBlockingErrors(issues))
       return NextResponse.json({ error: errorsOnly(issues)[0].message, issues }, { status: 400 })
@@ -82,7 +87,11 @@ export async function PATCH(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
   try {
-    const payload = buildPayload(await request.json())
+    const body = await request.json()
+    if (body.review === undefined) return NextResponse.json({ error: 'Reload the editor to include mission review data.' }, { status: 409 })
+    const review = parseReview(body.review)
+    if (!review) return NextResponse.json({ error: 'Invalid mission review or source list.' }, { status: 400 })
+    const payload = buildPayload(body, review)
     const issues  = validateAll(payload)
     if (hasBlockingErrors(issues))
       return NextResponse.json({ error: errorsOnly(issues)[0].message, issues }, { status: 400 })
@@ -117,7 +126,7 @@ export async function DELETE(request: NextRequest) {
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function buildPayload(body: any): MissionPayload {
+function buildPayload(body: any, review: MissionPayload['review']): MissionPayload {
   const name = String(body.name || '').trim()
 
   // Advanced timeline (Feature 5) — normalise each event (adds ids, syncs
@@ -134,7 +143,7 @@ function buildPayload(body: any): MissionPayload {
   identity.pressKit  = coerceUrl(identity.pressKit)
 
   return {
-    name,
+    name, review,
     slug:          String(body.slug || slugify(name)).trim(),
     description:   String(body.description || '').trim(),
     agencyId:      body.agencyId      ? String(body.agencyId).trim()      : null,

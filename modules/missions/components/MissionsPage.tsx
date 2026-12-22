@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { MissionCard, MissionStatus } from '@/types/mission'
-import { formatDate } from '@/lib/utils'
 import { statusMeta, legacyStatusFor } from '@/modules/missions/services/missionClassification'
 import { SmartImage, CARD_IMAGE_SIZES, CARD_IMAGE_W, CARD_IMAGE_H } from '@/components/ui/SmartImage'
 
@@ -17,6 +16,7 @@ const STATUSES: { value: MissionStatus | 'all'; label: string }[] = [
 const PER_PAGE = 12
 
 interface Props {
+  unavailable: boolean
   missions: MissionCard[]
   featured: MissionCard[]
   total:    number
@@ -28,7 +28,7 @@ function buildQuery(page: number, status: MissionStatus | 'all') {
   return params.toString()
 }
 
-export function MissionsPage({ missions: initialMissions, total: initialTotal }: Props) {
+export function MissionsPage({ missions: initialMissions, total: initialTotal, unavailable }: Props) {
   const [activeStatus, setActiveStatus] = useState<MissionStatus | 'all'>('all')
 
   // Infinite scroll seeded with the SSR'd first page; the status filter is
@@ -38,64 +38,57 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal }:
   const [total,    setTotal]    = useState(initialTotal)
   const [loading,  setLoading]  = useState(false)
 
-  const loadingRef  = useRef(false)
+  const [failed, setFailed] = useState(unavailable)
+  const request = useRef<AbortController | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
-  const firstRender = useRef(true)
-  const reachedEnd  = missions.length >= total
+  const reachedEnd = missions.length >= total
 
-  // Status change → reset and load page 1 for that filter from the server.
-  useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; return } // SSR already has page 1 of "all"
-    let cancelled = false
-    loadingRef.current = true
-    setLoading(true)
-    setMissions([])
-    setPage(1)
-    fetch(`/api/missions?${buildQuery(1, activeStatus)}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (cancelled || !data) return
-        setMissions(data.missions || [])
-        setTotal(typeof data.total === 'number' ? data.total : 0)
-      })
-      .finally(() => { if (!cancelled) { loadingRef.current = false; setLoading(false) } })
-    return () => { cancelled = true }
-  }, [activeStatus])
+  useEffect(() => () => request.current?.abort(), [])
 
-  const loadMore = useCallback(async () => {
-    if (loadingRef.current || missions.length >= total) return
-    loadingRef.current = true
+  const load = useCallback(async (next: number, status: typeof activeStatus) => {
+    if (next > 1 && request.current) return
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
     setLoading(true)
-    try {
-      const res = await fetch(`/api/missions?${buildQuery(page + 1, activeStatus)}`)
-      if (res.ok) {
-        const data = await res.json()
-        const incoming: MissionCard[] = data.missions || []
-        setMissions(prev => {
-          const seen = new Set(prev.map(m => m.id))
-          return [...prev, ...incoming.filter(m => !seen.has(m.id))]
-        })
-        setPage(p => p + 1)
-        if (typeof data.total === 'number') setTotal(data.total)
-      }
-    } catch {
-      /* transient — the sentinel stays and we retry on the next scroll */
-    } finally {
-      loadingRef.current = false
-      setLoading(false)
+    setFailed(false)
+    if (next === 1) {
+      setMissions([])
+      setPage(1)
+      setTotal(0)
     }
-  }, [missions.length, total, page, activeStatus])
+    try {
+      const res = await fetch(`/api/missions?${buildQuery(next, status)}`, { signal: controller.signal })
+      if (!res.ok) throw new Error('Mission request failed')
+      const data = await res.json()
+      if (controller.signal.aborted) return
+      const incoming: MissionCard[] = data.missions
+      setMissions(prev => {
+        if (next === 1) return incoming
+        const seen = new Set(prev.map(m => m.id))
+        return [...prev, ...incoming.filter(m => !seen.has(m.id))]
+      })
+      setPage(next)
+      setTotal(data.total)
+    } catch {
+      if (!controller.signal.aborted) setFailed(true)
+    } finally {
+      if (request.current === controller) {
+        request.current = null
+        setLoading(false)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const el = sentinelRef.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      entries => { if (entries[0].isIntersecting) loadMore() },
-      { rootMargin: '600px' },
-    )
+    if (!el || failed || loading || reachedEnd) return
+    const obs = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) load(page + 1, activeStatus)
+    }, { rootMargin: '600px' })
     obs.observe(el)
     return () => obs.disconnect()
-  }, [loadMore])
+  }, [load, activeStatus, failed, loading, reachedEnd, page])
 
   const switching = loading && missions.length === 0
 
@@ -116,7 +109,12 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal }:
               <button
                 key={s.value}
                 className={`tag ${activeStatus === s.value ? 'active' : ''}`}
-                onClick={() => setActiveStatus(activeStatus === s.value ? 'all' : s.value)}
+                onClick={() => {
+                  const status = activeStatus === s.value ? 'all' : s.value
+                  if (status === activeStatus) return
+                  setActiveStatus(status)
+                  load(1, status)
+                }}
               >
                 {s.label}
               </button>
@@ -129,7 +127,7 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal }:
       <main className="container section">
         {switching ? (
           <p style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)', fontSize: '0.9rem', letterSpacing: '0.05em' }}>Loading…</p>
-        ) : missions.length === 0 ? (
+        ) : missions.length === 0 && failed ? null : missions.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '80px 0' }}>
             <div style={{ fontSize: '48px', marginBottom: '16px' }}>🛸</div>
             <p style={{ color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
@@ -156,6 +154,12 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal }:
               </p>
             )}
           </>
+        )}
+        {failed && (
+          <div role="alert" style={{ textAlign: 'center', padding: '32px 0' }}>
+            <p>{missions.length ? 'Could not load more missions.' : 'Mission data is temporarily unavailable.'}</p>
+            <button className="btn btn-outline" onClick={() => load(missions.length ? page + 1 : 1, activeStatus)}>Try again</button>
+          </div>
         )}
       </main>
     </div>
@@ -193,7 +197,7 @@ function MissionGridCard({ mission }: { mission: MissionCard }) {
         {mission.description && <p className="card-excerpt">{mission.description}</p>}
         <div className="card-meta" style={{ justifyContent: 'space-between' }}>
           <StatusBadge status={mission.status} />
-          {mission.launchDate && <span>{formatDate(mission.launchDate)}</span>}
+          {mission.launchLabel && <span>{mission.launchLabel}</span>}
         </div>
       </div>
     </a>

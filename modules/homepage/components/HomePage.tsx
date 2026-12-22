@@ -9,7 +9,7 @@ import type { MissionCard }  from '@/types/mission'
 
 interface Props {
   articles: ArticleCard[]
-  missions: MissionCard[]
+  missions: MissionCard[] | null
 }
 
 export function HomePage({ articles, missions }: Props) {

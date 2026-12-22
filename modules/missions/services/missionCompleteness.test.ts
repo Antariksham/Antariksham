@@ -24,6 +24,10 @@ function emptySnapshot(): MissionSnapshot {
 
 function completeSnapshot(): MissionSnapshot {
   const s = emptySnapshot()
+  s.review = {
+    sources: [{ title: 'Mission page', url: 'https://example.org/mission', primary: true }],
+    schedule: 'confirmed', target: '', reviewedOn: '2020-01-01', nextReviewOn: '2099-01-01',
+  }
   s.name = 'Artemis III'; s.slug = 'artemis-iii'; s.description = 'A crewed lunar landing.'
   s.launchDate = '2026-09-01'; s.agencyId = 'agency-1'
   s.identity.summary = 'First crewed south-pole landing.'; s.identity.objective = 'Land astronauts.'
@@ -39,8 +43,8 @@ function completeSnapshot(): MissionSnapshot {
   return s
 }
 
-test('CHECKLIST: 13 required + 9 recommended', () => {
-  assert.equal(CHECKLIST.filter(c => c.level === 'required').length, 13)
+test('CHECKLIST: 15 required + 9 recommended', () => {
+  assert.equal(CHECKLIST.filter(c => c.level === 'required').length, 15)
   assert.equal(CHECKLIST.filter(c => c.level === 'recommended').length, 9)
 })
 
@@ -77,7 +81,7 @@ test('required weighs double: all-required-but-no-recommended beats the inverse'
   const r1 = evaluateCompleteness(reqOnly)
   assert.equal(r1.requiredDone, r1.requiredTotal)
   assert.equal(r1.recommendedDone, 0)
-  // 2*13 / (2*13 + 9) = 26/35 ≈ 74
+  // 2*15 / (2*15 + 9) = 30/39 ≈ 77
   assert.ok(r1.score >= 70 && r1.score < 80)
 })
 
@@ -92,4 +96,13 @@ test('scoreColor bands', () => {
   assert.equal(scoreColor(90), 'var(--green)')
   assert.equal(scoreColor(60), 'var(--gold)')
   assert.equal(scoreColor(20), 'var(--red)')
+})
+
+test('a reviewed month is complete without inventing a launch date', () => {
+  const s = completeSnapshot()
+  s.launchDate = ''
+  s.review = { ...s.review!, schedule: 'month', target: '2030-06' }
+  assert.equal(evaluateCompleteness(s).score, 100)
+  s.review.nextReviewOn = '2021-01-01'
+  assert.equal(evaluateCompleteness(s).items.find(i => i.key === 'review')?.done, false)
 })

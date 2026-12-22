@@ -3,7 +3,8 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import type { Mission, MissionCard, CollaboratorRole, MissionSpecifications } from '@/types/mission'
 import { StatusBadge } from './MissionsPage'
-import { formatDate } from '@/lib/utils'
+import { MissionReviewPanel } from './MissionReviewPanel'
+import { preciseLaunch } from '../services/missionReview'
 import { typeLabel } from '@/modules/missions/services/missionClassification'
 import { timelineStatusMeta, timelineImportanceMeta } from '@/modules/missions/services/missionTimeline'
 import { launchTargetTimestamp, launchSuccessMeta, isLaunchEmpty } from '@/modules/missions/services/missionLaunch'
@@ -58,10 +59,11 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
 
   // Launch information (Feature 6)
   const launch = mission.launch
-  const hasLaunch = !isLaunchEmpty(launch) || !!mission.launchDate
+  const exact = preciseLaunch(mission.review, mission.status, mission.reviewState)
+  const hasLaunch = !isLaunchEmpty(launch) || !!mission.launchLabel
   const launchRows: [string, string][] = ([
-    ['Launch Date', mission.launchDate ? formatDate(mission.launchDate) : ''],
-    ['Launch Time', launch.time],
+    ['Launch schedule', mission.launchLabel],
+    ['Launch Time', exact ? launch.time : ''],
     ['Launch Site', launch.site],
     ['Launch Pad', launch.pad],
     ['Provider', launch.provider],
@@ -69,11 +71,12 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
     ['Country', launch.country],
     ['Mission Number', launch.missionNumber],
   ] as [string, string][]).filter(([, v]) => v.trim())
-  const launchWindow = (launch.windowStart || launch.windowEnd)
+  const launchWindow = !['tbd', 'month', 'year'].includes(mission.review.schedule) && (launch.windowStart || launch.windowEnd)
     ? `${launch.windowStart.replace('T', ' ') || '…'} → ${launch.windowEnd.replace('T', ' ') || '…'}`
     : ''
   const launchTarget = launchTargetTimestamp(mission.launchDate || '', launch)
-  const showCountdown = launch.countdown && launchTarget != null
+  const showCountdown = exact && launch.countdown && launchTarget != null && launch.success === 'unknown'
+    && (mission.status === 'upcoming' || mission.status === 'in-development')
 
   // Media (Feature 7)
   const media = mission.media
@@ -93,7 +96,7 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
             language:      mission.language,
             description:   mission.description,
             featuredImage: mission.featuredImage,
-            launchDate:    mission.launchDate,
+            launchDate:    exact ? mission.launchDate : null,
             destination:   mission.classification.destinations[0] || mission.destination,
             agencyName:    mission.agency?.name || null,
             summary:       mission.identity.summary || undefined,
@@ -203,8 +206,8 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
 
         {/* Meta row */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'rgba(var(--ink),0.6)', paddingBottom: '28px', borderBottom: '1px solid rgba(var(--ink),0.08)', marginBottom: '36px' }}>
-          {mission.launchDate && (
-            <span>Launch: {formatDate(mission.launchDate)}</span>
+          {mission.launchLabel && (
+            <span>Launch: {mission.launchLabel}</span>
           )}
           {mission.agency?.country && (
             <span>{mission.agency.country}</span>
@@ -222,6 +225,8 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
         <p style={{ fontFamily: isHi ? HI_SANS : 'var(--font-sans)', fontSize: 'clamp(16px,1.8vw,18px)', lineHeight: 1.9, color: 'rgba(var(--ink),0.9)', margin: '0 0 32px', letterSpacing: '0.01em' }}>
           {mission.description}
         </p>
+
+        <MissionReviewPanel mission={mission} hi={isHi} />
 
         {/* Primary objective */}
         {id?.objective && (
@@ -598,13 +603,18 @@ export function MissionSlugPage({ mission, related, lang = 'en' }: Props) {
 function LaunchCountdown({ target }: { target: number }) {
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
-    setNow(Date.now())
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [])
+    let timer: ReturnType<typeof setTimeout>
+    function tick() {
+      const current = Date.now()
+      setNow(current)
+      if (current < target) timer = setTimeout(tick, Math.min(1000, target - current))
+    }
+    tick()
+    return () => clearTimeout(timer)
+  }, [target])
 
   let units: { n: number; label: string }[] | null = null
-  let caption = 'To launch'
+  let caption = 'To scheduled launch'
   if (now !== null) {
     const diff = target - now
     if (diff <= 0) { caption = 'Status'; units = null }
@@ -626,7 +636,7 @@ function LaunchCountdown({ target }: { target: number }) {
       {now === null ? (
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '20px', color: 'rgba(var(--ink),0.5)' }}>—</span>
       ) : units === null ? (
-        <span style={{ fontFamily: 'var(--font-sans)', fontSize: '20px', color: 'var(--green)' }}>Launched</span>
+        <span style={{ fontFamily: 'var(--font-sans)', fontSize: '20px', color: 'var(--text-muted)' }}>Scheduled time reached. Awaiting confirmation.</span>
       ) : (
         <div style={{ display: 'flex', gap: '16px' }}>
           {units.map(u => (

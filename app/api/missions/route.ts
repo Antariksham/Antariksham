@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
   const perPage = Math.min(24, Math.max(1, parseInt(req.nextUrl.searchParams.get('perPage') || '12', 10) || 12))
   const status  = req.nextUrl.searchParams.get('status') || undefined
 
-  const { missions, total } = await getMissions({ page, perPage, status: status as MissionStatus | undefined })
+  const { missions, total, unavailable } = await getMissions({ page, perPage, status: status as MissionStatus | undefined })
+  if (unavailable) return NextResponse.json({ error: 'Mission data temporarily unavailable.' },
+    { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } })
   return NextResponse.json({ missions, total, page }, { headers: { 'Cache-Control': CACHE } })
 }

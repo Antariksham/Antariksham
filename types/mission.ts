@@ -233,6 +233,7 @@ export interface MissionMedia {
  * schema change or a backward-compat break.
  */
 export interface MissionDetails {
+  review?: MissionReview
   identity?:       MissionIdentity
   classification?: MissionClassification
   specifications?: MissionSpecifications
@@ -242,6 +243,9 @@ export interface MissionDetails {
 }
 
 export interface Mission {
+  review: MissionReview
+  reviewState: ReviewState
+  launchLabel: string
   id:            string
   name:          string
   slug:          string
@@ -311,6 +315,7 @@ export interface MissionTimeline {
 }
 
 export interface MissionCard {
+  launchLabel?: string
   id:            string
   name:          string
   slug:          string
@@ -321,4 +326,13 @@ export interface MissionCard {
   featuredImage: string | null
   destination:   string | null
   description:   string
+}
+
+export type ReviewState = 'pending' | 'reviewed' | 'due'
+export interface MissionReview {
+  sources: { title: string; url: string; primary: boolean }[]
+  reviewedOn: string
+  nextReviewOn: string
+  schedule: 'unspecified' | 'confirmed' | 'estimated' | 'month' | 'year' | 'tbd'
+  target: string // YYYY or YYYY-MM only. Exact dates stay in missions.launch_date.
 }
