@@ -3,7 +3,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { MissionCard, MissionStatus } from '@/types/mission'
 import { statusMeta, legacyStatusFor } from '@/modules/missions/services/missionClassification'
-import { SmartImage, CARD_IMAGE_SIZES, CARD_IMAGE_W, CARD_IMAGE_H } from '@/components/ui/SmartImage'
+import type { MissionOverview } from '../services/missionControl'
+import { ControlHeader, MissionGridCard, MissionSpotlight, UpcomingMilestones } from './MissionControl'
+import css from './MissionControl.module.css'
 
 const STATUSES: { value: MissionStatus | 'all'; label: string }[] = [
   { value: 'all',            label: 'All'           },
@@ -16,6 +18,7 @@ const STATUSES: { value: MissionStatus | 'all'; label: string }[] = [
 const PER_PAGE = 12
 
 interface Props {
+  overview: MissionOverview | null
   unavailable: boolean
   missions: MissionCard[]
   featured: MissionCard[]
@@ -28,7 +31,7 @@ function buildQuery(page: number, status: MissionStatus | 'all') {
   return params.toString()
 }
 
-export function MissionsPage({ missions: initialMissions, total: initialTotal, unavailable }: Props) {
+export function MissionsPage({ missions: initialMissions, total: initialTotal, unavailable, featured, overview }: Props) {
   const [activeStatus, setActiveStatus] = useState<MissionStatus | 'all'>('all')
 
   // Infinite scroll seeded with the SSR'd first page; the status filter is
@@ -93,21 +96,18 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal, u
   const switching = loading && missions.length === 0
 
   return (
-    <div style={{ paddingTop: 'var(--nav-height)' }}>
-
-      {/* Page header */}
-      <header className="page-header">
-        <div className="container">
-          <p className="card-category" style={{ marginBottom: '0.6rem' }}>Mission Tracking</p>
-          <h1 className="page-title">Space Missions</h1>
-          <p className="page-lede">
-            Active, upcoming, and historic missions across all major space agencies — tracked in one place.
-          </p>
-
-          <div className="tags-row" style={{ marginTop: '1.25rem' }}>
+    <div className={`container ${css.page}`}>
+      <ControlHeader overview={overview} />
+      <MissionSpotlight slides={featured} />
+      {!!overview?.milestones.length && <UpcomingMilestones overview={overview} />}
+      <section aria-labelledby="directory-heading" aria-busy={loading}>
+        <div className={`section-head ${css.toolbar}`}>
+          <h2 id="directory-heading" className="section-title">Mission directory</h2>
+          <div className={`tags-row ${css.filters}`} role="group" aria-label="Filter by mission status">
             {STATUSES.map(s => (
               <button
                 key={s.value}
+                aria-pressed={activeStatus === s.value}
                 className={`tag ${activeStatus === s.value ? 'active' : ''}`}
                 onClick={() => {
                   const status = activeStatus === s.value ? 'all' : s.value
@@ -121,22 +121,18 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal, u
             ))}
           </div>
         </div>
-      </header>
 
-      {/* Content */}
-      <main className="container section">
         {switching ? (
           <p style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)', fontSize: '0.9rem', letterSpacing: '0.05em' }}>Loading…</p>
         ) : missions.length === 0 && failed ? null : missions.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '80px 0' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🛸</div>
             <p style={{ color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
               {activeStatus === 'all' ? 'No missions found.' : 'No missions with this status.'}
             </p>
           </div>
         ) : (
           <>
-            <div className="grid-3">
+            <div className={`grid-3 ${css.grid}`}>
               {missions.map(mission => <MissionGridCard key={mission.id} mission={mission} />)}
             </div>
 
@@ -161,7 +157,8 @@ export function MissionsPage({ missions: initialMissions, total: initialTotal, u
             <button className="btn btn-outline" onClick={() => load(missions.length ? page + 1 : 1, activeStatus)}>Try again</button>
           </div>
         )}
-      </main>
+      </section>
+      {!overview?.milestones.length && <UpcomingMilestones overview={overview} />}
     </div>
   )
 }
@@ -178,28 +175,5 @@ export function StatusBadge({ status }: { status: string }) {
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, display: 'inline-block', boxShadow: isPulse ? `0 0 8px ${color}` : 'none' }} />
       {label}
     </span>
-  )
-}
-
-// ── Grid card ─────────────────────────────────────────────────
-function MissionGridCard({ mission }: { mission: MissionCard }) {
-  return (
-    <a href={`/mission/${mission.slug}`} className="card">
-      {mission.featuredImage
-        ? <SmartImage className="card-image" src={mission.featuredImage} alt={mission.name}
-                    width={CARD_IMAGE_W} height={CARD_IMAGE_H} sizes={CARD_IMAGE_SIZES} />
-        : <div className="card-image" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', opacity: 0.25 }}>🛸</div>}
-      <div className="card-body">
-        <p className="card-category">
-          {mission.agency?.shortName || 'Mission'}{mission.destination ? ` · ${mission.destination}` : ''}
-        </p>
-        <h3 className="card-title">{mission.name}</h3>
-        {mission.description && <p className="card-excerpt">{mission.description}</p>}
-        <div className="card-meta" style={{ justifyContent: 'space-between' }}>
-          <StatusBadge status={mission.status} />
-          {mission.launchLabel && <span>{mission.launchLabel}</span>}
-        </div>
-      </div>
-    </a>
   )
 }

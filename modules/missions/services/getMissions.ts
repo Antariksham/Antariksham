@@ -43,9 +43,9 @@ const MISSION_CARD_SELECT = `
   space_agencies ( name, short_name )
 `
 
-// Only fetch the review subtree on cards, avoiding large galleries and timelines.
+// Fetch only review and short copy from details, avoiding galleries and timelines.
 function cardQuery(withReview: boolean, count: boolean) {
-  const select = withReview ? MISSION_CARD_SELECT + ', review:details->review' : MISSION_CARD_SELECT
+  const select = withReview ? MISSION_CARD_SELECT + ', review:details->review, summary:details->identity->>summary' : MISSION_CARD_SELECT
   return supabase.from('missions').select(select, count ? { count: 'exact' } : {})
 }
 
@@ -250,7 +250,7 @@ function normalizeCards(rows: any[]): MissionCard[] {
       id:            row.id,
       name:          row.name,
       slug:          row.slug,
-      description:   row.description || '',
+      description:   (typeof row.summary === 'string' && row.summary.trim()) || row.description || '',
       status:        row.status,
       launchDate:    day || null,
       missionType:   row.mission_type,

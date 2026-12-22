@@ -55,6 +55,11 @@
   /* Purple is folded into the accent — kept as a token for existing references */
   --purple:     #4f8ef7;
 
+  /* Mission photography uses a fixed dark scrim in both themes. */
+  --mission-night: 7, 10, 18;
+  --mission-light: 255, 255, 255;
+  --mission-blue: #94bcff;
+
   /* Lines */
   --border:     #2a2a3e;
   --border-hi:  #3a3a52;
