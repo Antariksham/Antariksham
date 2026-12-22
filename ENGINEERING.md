@@ -42,6 +42,12 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The guide library at `/admin/mission-guides` supports new subjects, FAQ
+editing, featured comparisons, search overrides and draft review. A private
+`mission_guides` table stores the current draft and published snapshot under
+a stable path. The admin API checks active membership and uses the revision
+in every update. Public pages read only published snapshots via the server.
+
 Mission guides link the directory, detail pages and relevant Explore topics.
 Curated agency, destination and comparison pages share eligibility rules with
 the sitemap. Annual pages use current editorial reviews and preserve date
@@ -2175,6 +2181,10 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+Verify the guarded database deployment, then use **Import and publish** in
+the guide library for the original eight pages. See the
+[release instructions](docs/MISSION-DISCOVERY.md#guide-publishing-and-first-release).
 
 After deployment, check mission discovery in Search Console. Compare
 impressions, clicks and search queries for guide and mission URLs separately.

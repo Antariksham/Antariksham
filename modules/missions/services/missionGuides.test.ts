@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { indexMission, type CatalogueRow } from './missionExplorer.ts'
 import { emptyReview } from './missionReview.ts'
-import { guideContent } from './guideContent.ts'
+import { initialMissionGuides as guideContent } from '../../admin/services/initialMissionGuides.ts'
 import { buildGuides, guideLinks, guidePath, guideQuality, missionQuestions } from './missionGuides.ts'
 import { faqSchema } from '../../seo/jsonLd.ts'
 import type { Mission } from '@/types/mission'
@@ -25,27 +25,29 @@ function entry(slug: string, patch: Partial<CatalogueRow> = {}) {
 test('guide URLs are distinct and only authored subject guides match populated groups', () => {
   assert.equal(new Set(guideContent.map(guidePath)).size, guideContent.length)
   const one = entry('sample')
-  const guides = buildGuides([one], today)
+  const guides = buildGuides([one], today, guideContent)
   assert.deepEqual(guides.map(g => g.path), ['/missions/agency/isro', '/missions/destination/moon', '/missions/upcoming', '/missions/upcoming/2090'])
   assert.equal(guideLinks(guides, 'missing').length, 0)
-  assert.deepEqual(buildGuides([], today), [])
+  assert.deepEqual(buildGuides([], today, guideContent), [])
+  const withoutSchedule = guideContent.filter(copy => copy.kind !== 'upcoming')
+  assert.ok(buildGuides([one], today, withoutSchedule).every(g => g.kind !== 'upcoming'))
   assert.ok(guides[0].indexable)
 })
 
 test('a comparison requires both records and keeps editorial order across catalogue changes', () => {
   const a = entry('mars-sample-return')
   const b = entry('chandrayaan-4')
-  const compare = buildGuides([a, b, entry('extra')], today).filter(g => g.kind === 'compare')
+  const compare = buildGuides([a, b, entry('extra')], today, guideContent).filter(g => g.kind === 'compare')
   assert.equal(compare.length, 1)
   assert.equal(compare[0].path, '/missions/compare/chandrayaan-4-vs-mars-sample-return')
   assert.deepEqual(compare[0].cards.map(c => c.slug), [b.card.slug, a.card.slug])
-  assert.equal(buildGuides([a], today).some(g => g.kind === 'compare'), false)
+  assert.equal(buildGuides([a], today, guideContent).some(g => g.kind === 'compare'), false)
 })
 
 test('reviewed future targets preserve year and month precision and are sorted', () => {
   const month = entry('Partial month launch', { launch_date: null, review: { ...review, schedule: 'month', target: '2090-07' } })
   const year = entry('Partial year launch', { launch_date: null, review: { ...review, schedule: 'year', target: '2090' } })
-  const guide = buildGuides([entry('October launch'), month, year], today).find(g => g.path.endsWith('/2090'))!
+  const guide = buildGuides([entry('October launch'), month, year], today, guideContent).find(g => g.path.endsWith('/2090'))!
   assert.ok(guide.indexable)
   assert.deepEqual(guide.cards.map(c => c.launchLabel), ['Target 2090', 'Target July 2090', 'Confirmed · October 19, 2090'])
   assert.doesNotMatch(JSON.stringify(guide.questions), /January 1/)
@@ -59,7 +61,7 @@ test('no year page for stale, past, unspecified, cancelled or already flown miss
     entry('Past month', { launch_date: null, review: { ...review, schedule: 'month', target: '2090-06' } }),
     entry('Cancelled', { status: 'cancelled' }), entry('In orbit', { status: 'active' }),
     entry('Launched', { launch: { success: 'success' } }),
-  ], today)
+  ], today, guideContent)
   assert.equal(guides.some(g => g.path.includes('upcoming/')), false)
   const pending = guides.find(g => g.path === '/missions/upcoming')!
   assert.equal(pending.cards.length, 4)
@@ -68,7 +70,7 @@ test('no year page for stale, past, unspecified, cancelled or already flown miss
 
 test('a thin annual list stays out of the sitemap and low-quality copy fails checks', () => {
   const one = entry('Mission')
-  assert.equal(buildGuides([one], today).find(g => g.path.endsWith('/2090'))?.indexable, false)
+  assert.equal(buildGuides([one], today, guideContent).find(g => g.path.endsWith('/2090'))?.indexable, false)
   assert.equal(guideQuality({ ...guideContent[0], questions: [] }, [one.card]).score, 4)
   assert.equal(guideQuality(guideContent[0], [one.card, one.card]).indexable, false)
   assert.equal(guideQuality(guideContent[0], [{ ...one.card, description: '' }]).indexable, false)

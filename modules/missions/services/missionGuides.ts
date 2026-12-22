@@ -1,12 +1,13 @@
+import { slugifyUnicode } from '../../../lib/utils.ts'
 import { preciseLaunch } from './missionReview.ts'
-import { guideContent, type GuideCopy } from './guideContent.ts'
+import type { GuideCopy } from './guideContent.ts'
 import type { indexMission } from './missionExplorer.ts'
 import type { ExplorerCard } from './explorerQuery.ts'
 import type { Mission } from '@/types/mission'
 import type { FaqEntry } from '../../seo/jsonLd'
 
 type Entry = ReturnType<typeof indexMission>
-export type GuideLink = { path: string; title: string; kind: GuideCopy['kind'] }
+export type GuideLink = { path: string; title: string; kind: GuideCopy['kind']; featured?: boolean }
 export type Guide = GuideCopy & { path: string; cards: ExplorerCard[]; indexable: boolean }
 
 export function guidePath(copy: GuideCopy) {
@@ -54,22 +55,49 @@ export function guideQuality(copy: GuideCopy, cards: ExplorerCard[]) {
   return { checks, score: values.filter(Boolean).length, indexable: values.every(Boolean) }
 }
 
-export function buildGuides(entries: Entry[], today: string): Guide[] {
+export function guideKey(value: string) {
+  return slugifyUnicode(value, 200)
+}
+
+// Build one index per catalogue so adding more editorial guides doesn't
+// require scanning every mission again for each agency and comparison.
+function groupEntries(entries: Entry[]) {
+  const subjects = { agency: new Map<string, Entry[]>(), destination: new Map<string, Entry[]>() }
+  const slugs = new Map<string, Entry>()
+  for (const entry of entries) {
+    slugs.set(entry.card.slug, entry)
+    for (const kind of ['agency', 'destination'] as const) {
+      const groups = subjects[kind]
+      const keys = new Set(entry.options[kind].map(option => guideKey(option.value)))
+      keys.forEach(key => {
+        const group = groups.get(key)
+        if (group) group.push(entry)
+        else groups.set(key, [entry])
+      })
+    }
+  }
+  return { subjects, slugs }
+}
+
+export function buildGuides(entries: Entry[], today: string, published: GuideCopy[]): Guide[] {
+  if (!published.length) return []
+  const { subjects, slugs } = groupEntries(entries)
   const planned = entries.filter(e => ['upcoming', 'in-development'].includes(e.card.status) && e.card.outcome === 'unknown')
   const dated = planned.filter(e => eligibleTarget(e, today)).sort((a, b) => a.date.localeCompare(b.date))
-  const years = Array.from(new Set(dated.map(e => e.card.year)))
-  const copies = [...guideContent, ...years.map(year => annualCopy(year, dated.filter(e => e.card.year === year)))]
+  const years = published.some(g => g.kind === 'upcoming')
+    ? Array.from(new Set(dated.map(e => e.card.year))) : []
+  const copies = [...published, ...years.map(year => annualCopy(year, dated.filter(e => e.card.year === year)))]
   const guides: Guide[] = []
   for (const copy of copies) {
     let matches: Entry[]
     if (copy.kind === 'compare') {
-      matches = copy.pair.flatMap(slug => entries.find(e => e.card.slug === slug) ?? [])
+      matches = copy.pair.flatMap(slug => slugs.get(slug) ?? [])
       if (matches.length !== 2) continue
     } else if (copy.kind === 'upcoming') {
       matches = copy.year ? dated.filter(e => e.card.year === copy.year)
         : [...dated, ...planned.filter(e => !eligibleTarget(e, today))]
     } else {
-      matches = entries.filter(e => e.options[copy.kind].some(o => o.value.toLowerCase() === copy.key))
+      matches = subjects[copy.kind].get(copy.key) || []
     }
     if (!matches.length) continue
     const cards = matches.map(e => {
@@ -80,12 +108,12 @@ export function buildGuides(entries: Entry[], today: string): Guide[] {
     const { indexable } = guideQuality(copy, cards)
     guides.push({ ...copy, cards, indexable, path: guidePath(copy) })
   }
-  return guides
+  return guides.sort((a, b) => Number(!!b.featured) - Number(!!a.featured))
 }
 
 export function guideLinks(guides: Guide[], slug?: string): GuideLink[] {
   return guides.filter(g => !slug || g.cards.some(card => card.slug === slug))
-    .map(({ path, title, kind }) => ({ path, title, kind }))
+    .map(({ path, title, kind, featured }) => ({ path, title, kind, featured }))
 }
 
 export function missionQuestions(m: Mission, today = new Date().toISOString().slice(0, 10)): FaqEntry[] {

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   FileText,
   Rocket,
+  BookOpen,
   Globe,
   // Aliased: the a11y linter treats any element named `Image` as an image and
   // demands an `alt` prop, which a lucide glyph does not take. The alias also
@@ -36,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Articles',         href: '/admin/articles',  icon: <FileText        size={15} /> },
   { label: 'Analytics',        href: '/admin/analytics', icon: <BarChart3       size={15} /> },
   { label: 'Missions',         href: '/admin/missions',  icon: <Rocket          size={15} /> },
+  { label: 'Mission guides',   href: '/admin/mission-guides', icon: <BookOpen     size={15} /> },
   { label: 'Learn',            href: '/admin/learn',     icon: <GraduationCap   size={15} /> },
   { label: 'Authors',          href: '/admin/authors',   icon: <Users           size={15} /> },
   { label: 'Categories',       href: '/admin/categories',icon: <Layers          size={15} /> },

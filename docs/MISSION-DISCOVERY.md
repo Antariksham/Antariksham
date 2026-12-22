@@ -37,9 +37,45 @@ The destination guides focus on the mission hardware and objectives. The
 existing Explore topic hubs collect articles, learning resources and tools.
 The two link to one another when matching missions exist.
 
+## Guide publishing and first release
+
+1. Merge and deploy through the existing [database workflow](database-deploy.md).
+   The single new change creates `public.mission_guides`. The runner enables
+   row-level security and revokes access from PUBLIC, anon and authenticated.
+   Verify the deployment job and the server's service-role access. The site
+   needs `SUPABASE_SERVICE_ROLE_KEY` on the server for published guide reads
+   and admin operations. Never expose that key in a browser.
+2. Sign in as an active admin and open `/admin/mission-guides`. Check the
+   original copy in `modules/admin/services/initialMissionGuides.ts` before
+   choosing **Import and publish**. This publishes the eight Part 6 guides
+   in one batch, skipping any existing URL. It preserves drafts and
+   withdrawn records. This is a separate, explicit content operation because
+   the deployment runner accepts only schema changes. No SQL paste is needed.
+3. Open a guide or choose **New guide**. Agency and destination choices come
+   from the catalogue. For comparisons, select two different missions in
+   display order. The first save fixes the subject and URL. Create another
+   guide for a different subject. Feature a guide to move it ahead of
+   unfeatured guides in relevant lists.
+4. Save a draft, send it for review, then check the facts, links, FAQ and
+   search appearance. Publish the reviewed revision or return it to draft.
+   Active admins can perform each step. Saving edits keeps the previous
+   published copy live. Simultaneous changes to the same revision are
+   rejected. Copy any unsaved text before reloading after a conflict.
+5. **Unpublish** withdraws the public page, links and sitemap entry and
+   retains the draft. Withdrawing the upcoming guide also hides its generated
+   year pages. Republish through review. Public routes read only published
+   snapshots, never the import file. The original mission directory and
+   detail pages still work while the new table is unavailable or empty.
+
+The page title and introduction supply default search text. Editors can
+override both. Guide FAQs are editorial, while individual mission FAQs and
+yearly schedule summaries still derive from mission data. A publish,
+withdrawal or import invalidates the public guide cache, Explore topic pages
+and sitemap. Website updates do not guarantee immediate search engine updates.
+
 ## Indexing rules
 
-- Author agency, destination and comparison copy in `guideContent.ts`. Check
+- Edit agency, destination and comparison copy in the guide library. Check
   sources and update narrative copy when mission plans change. Changing a
   database record updates the mission lists, not the editorial explanation.
 - The five checks in `guideQuality` cover context, distinct questions with

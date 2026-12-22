@@ -3,7 +3,8 @@ import { DEFAULT_LANGUAGE, type LanguageCode } from '@/lib/i18n'
 import { supabase } from '@/lib/supabase'
 import { search } from '@/modules/search/services/search'
 import { getMissionCatalogue } from './getMissionCatalogue'
-import { guideLinks, buildGuides, type GuideLink } from './missionGuides'
+import { optionalMissionGuides } from './getMissionGuides'
+import { guideLinks } from './missionGuides'
 import { similarMissions } from './missionDetail'
 
 async function translateRelated(cards: MissionCard[], lang: LanguageCode): Promise<MissionCard[]> {
@@ -16,12 +17,13 @@ async function translateRelated(cards: MissionCard[], lang: LanguageCode): Promi
 }
 
 export async function missionExtras(mission: Mission, lang: LanguageCode) {
-  const [catalogue, articles] = await Promise.all([
+  const [catalogue, published, articles] = await Promise.all([
     getMissionCatalogue(),
+    optionalMissionGuides(),
     search(mission.name).then(r => r.articles.slice(0, 4)).catch(() => []),
   ])
   const cards = catalogue ? similarMissions(mission, catalogue.entries.map(e => e.card)) : []
   const related = await translateRelated(cards, lang).catch(() => cards)
-  const guides: GuideLink[] = catalogue ? guideLinks(buildGuides(catalogue.entries, new Date().toISOString().slice(0, 10)), mission.slug) : []
+  const guides = guideLinks(published, mission.slug)
   return { related, articles, guides }
 }

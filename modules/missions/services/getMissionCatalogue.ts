@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { supabase } from '@/lib/supabase'
 import { isMissingDetailsColumn } from './getMissions'
@@ -36,11 +37,11 @@ const catalogue = unstable_cache(async (today: string) => {
   }
 }, ['mission-explorer-v3'], { revalidate: 120, tags: ['mission-catalogue'] })
 
-export async function getMissionCatalogue() {
+export const getMissionCatalogue = cache(async () => {
   try {
     return await catalogue(new Date().toISOString().slice(0, 10))
   } catch (error) {
     console.error('Mission catalogue unavailable', error)
     return null
   }
-}
+})

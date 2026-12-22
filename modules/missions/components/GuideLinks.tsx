@@ -10,10 +10,10 @@ export function GuideLinks({ links }: { links: GuideLink[] }) {
   return <aside className={css.links} aria-label="Mission guides">
     <h2>Mission guides</h2>
     <div>
-      {links.map(({ path, title, kind }) => {
+      {links.map(({ path, title, kind, featured }) => {
         const Icon = icons[kind]
         return <a href={path} key={path}>
-          <Icon size={19} aria-hidden /><span>{title}</span><ArrowUpRight size={16} aria-hidden />
+          <Icon size={19} aria-hidden /><span>{featured && <small className={css.featured}>Featured</small>}{title}</span><ArrowUpRight size={16} aria-hidden />
         </a>
       })}
     </div>

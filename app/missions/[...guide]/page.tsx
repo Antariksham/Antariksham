@@ -32,7 +32,8 @@ async function resolveGuide({ params }: Props) {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { page } = await resolveGuide(props)
   return buildPageMetadata({
-    path: page.path, title: page.title, description: page.intro, noindex: !page.indexable,
+    path: page.path, title: page.seoTitle || page.title,
+    description: page.seoDescription || page.intro, noindex: !page.indexable,
     fallbackImagePath: ogCardPath({ title: page.title, eyebrow: labels[page.kind], footer: page.focus }),
   })
 }

@@ -50,7 +50,7 @@ export default async function AdminMissionsPage({
             Missions
           </h1>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'rgba(var(--ink),0.82)', margin: '4px 0 0', letterSpacing: '0.06em' }}>
-            {total} mission{total !== 1 ? 's' : ''} total
+            <Link href="/admin/mission-guides" style={{ color: 'var(--accent)' }}>Manage guides →</Link> · {total} mission{total !== 1 ? 's' : ''} total
           </p>
         </div>
 

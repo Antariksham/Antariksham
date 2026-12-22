@@ -1,6 +1,7 @@
 import { getMissionCatalogue } from '@/modules/missions/services/getMissionCatalogue'
 import { comparisonSlugs, DEFAULT_QUERY, readQuery } from '@/modules/missions/services/explorerQuery'
-import { buildGuides, guideLinks } from '@/modules/missions/services/missionGuides'
+import { optionalMissionGuides } from '@/modules/missions/services/getMissionGuides'
+import { guideLinks } from '@/modules/missions/services/missionGuides'
 import { GuideLinks } from '@/modules/missions/components/GuideLinks'
 import { ogCardPath } from '@/modules/seo/socialMeta'
 import { explore } from '@/modules/missions/services/missionExplorer'
@@ -29,9 +30,9 @@ export default async function MissionsRoute({ searchParams }: Props) {
     if (value) params.set(key, Array.isArray(value) ? value[0] : value)
   }
   const query = readQuery(params)
-  const catalogue = await getMissionCatalogue()
+  const [catalogue, published] = await Promise.all([getMissionCatalogue(), optionalMissionGuides()])
   const initial = catalogue ? explore(catalogue.entries, query, comparisonSlugs(params)) : null
-  const guides = catalogue ? guideLinks(buildGuides(catalogue.entries, new Date().toISOString().slice(0, 10))) : []
+  const guides = guideLinks(published)
   return (
     <MissionsPage
       guides={guides.length ? <GuideLinks links={guides} /> : null}

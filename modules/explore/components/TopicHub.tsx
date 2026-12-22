@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { StatusBadge } from '@/modules/missions/components/MissionsPage'
-import { guideContent } from '@/modules/missions/services/guideContent'
-import { guidePath } from '@/modules/missions/services/missionGuides'
+import { optionalMissionGuides } from '@/modules/missions/services/getMissionGuides'
 import { matchBodyForDestination } from '../services/bodyMissions'
 import { SOLAR_BODIES, BODY_BY_ID } from '../services/solarSystemBodies'
 import type { Topic } from '../services/topics'
@@ -28,11 +27,11 @@ interface Props {
  * and every article / learn page / mission the site has about it. Server
  * component — all data arrives as props.
  */
-export function TopicHub({ topic, content }: Props) {
+export async function TopicHub({ topic, content }: Props) {
   const body = topic.bodyId ? BODY_BY_ID[topic.bodyId] : null
   const { articles, learn, missions, isEmpty } = content
   const guide = body && missions.some(m => matchBodyForDestination(m.destination, SOLAR_BODIES) === body.id)
-    ? guideContent.find(g => g.kind === 'destination' && g.key === body.id) : null
+    ? (await optionalMissionGuides()).find(g => g.kind === 'destination' && g.key === body.id) : null
 
   return (
     <div>
@@ -51,7 +50,7 @@ export function TopicHub({ topic, content }: Props) {
             </Link>
           )}
           {guide && (
-            <Link href={guidePath(guide)} className="topic-tool press">
+            <Link href={guide.path} className="topic-tool press">
               <span className="topic-tool-dot" style={{ background: topic.color }} aria-hidden />
               <span className="topic-tool-label">{guide.title} and frequently asked questions</span>
             </Link>
