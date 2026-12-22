@@ -9,10 +9,13 @@ import type { MissionOverview } from '../services/missionControl'
 import { statusMeta, typeLabel } from '../services/missionClassification'
 import css from './MissionControl.module.css'
 
-export function ControlHeader({ overview }: { overview: MissionOverview | null }) {
+export function ControlHeader({ overview, showGuides }: { overview: MissionOverview | null; showGuides?: boolean }) {
   return (
     <header className={css.heading}>
-      <h1>Mission Control</h1>
+      <div>
+        <h1>Mission Control</h1>
+        {showGuides && <a className={css.guides} href="#guides">Browse mission guides ↓</a>}
+      </div>
       {overview && <dl className={css.stats}>
         <div><dt>Missions</dt><dd>{overview.total}</dd></div>
         <div><dt>Active</dt><dd>{overview.active}</dd></div>

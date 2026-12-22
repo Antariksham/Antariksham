@@ -75,7 +75,7 @@ export function indexMission(row: CatalogueRow) {
     ...cls.types.map(typeLabel), base.missionType, cls.status, row.status, year, specs.launchVehicle,
     specs.program, specs.missionFamily, specs.propulsion, ...specs.instruments].join(' '))
   const text = fold([row.description, identity.summary, identity.objective, identity.subtitle].join(' '))
-  return { card, options, title, names, metadata, text, date: review.target || base.launchDate || '' }
+  return { card, options, title, names, metadata, text, schedule: review.schedule, date: review.target || base.launchDate || '' }
 }
 
 type Entry = ReturnType<typeof indexMission>

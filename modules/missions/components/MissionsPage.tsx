@@ -15,6 +15,7 @@ import css from './MissionControl.module.css'
 import styles from './Explorer.module.css'
 
 interface Props {
+  guides?: React.ReactNode
   overview: MissionOverview | null
   featured: MissionCard[]
   query: ExplorerQuery
@@ -29,7 +30,7 @@ function updateUrl(query: ExplorerQuery, slugs: string[], replace: boolean) {
   else window.history.pushState(null, '', url)
 }
 
-export function MissionsPage({ query: seed, initial, featured, overview }: Props) {
+export function MissionsPage({ query: seed, initial, featured, overview, guides }: Props) {
   const [query, setQuery] = useState(seed)
   const [results, setResults] = useState(initial)
   const [selected, setSelected] = useState(initial?.selected || [])
@@ -38,6 +39,7 @@ export function MissionsPage({ query: seed, initial, featured, overview }: Props
   const [failed, setFailed] = useState(initial ? 0 : 1)
   const request = useRef<AbortController | null>(null)
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const lastSearch = useRef('')
   const sentinel = useRef<HTMLDivElement | null>(null)
 
   const load = useCallback((filters: ExplorerQuery, page: number, typing = false, compare: string[] = []) => {
@@ -80,7 +82,11 @@ export function MissionsPage({ query: seed, initial, featured, overview }: Props
   }, [])
 
   useEffect(() => {
+    lastSearch.current = location.search
     const restore = () => {
+      // Anchor navigation must preserve loaded pages, filters and scroll position.
+      if (lastSearch.current === location.search) return
+      lastSearch.current = location.search
       const params = new URLSearchParams(location.search)
       const restored = readQuery(params)
       setQuery(restored)
@@ -112,6 +118,7 @@ export function MissionsPage({ query: seed, initial, featured, overview }: Props
     if (patch.q && !query.q && next.view !== 'timeline') next.sort = 'relevance'
     setQuery(next)
     updateUrl(next, [], typing && !!query.q)
+    lastSearch.current = location.search
     if (patch.view && Object.keys(patch).length === 1 && next.sort === query.sort && !failed) return
     load(next, 1, typing)
   }
@@ -125,6 +132,7 @@ export function MissionsPage({ query: seed, initial, featured, overview }: Props
   const setOpen = (value: boolean) => {
     setComparing(value)
     updateUrl(query, value ? selected.map(m => m.slug) : [], true)
+    lastSearch.current = location.search
   }
 
   const missions = results?.missions ?? []
@@ -132,7 +140,7 @@ export function MissionsPage({ query: seed, initial, featured, overview }: Props
   const timeline = query.view === 'timeline'
   return (
     <div className={`container ${css.page}`}>
-      <ControlHeader overview={overview} />
+      <ControlHeader overview={overview} showGuides={!!guides} />
       <MissionSpotlight slides={featured} />
       {!!overview?.milestones.length && <UpcomingMilestones overview={overview} />}
       <section id="explorer" className={styles.explorer} aria-labelledby="directory-heading" aria-busy={!!pending}>
@@ -186,6 +194,7 @@ export function MissionsPage({ query: seed, initial, featured, overview }: Props
         )}
         <MissionComparison selected={selected} open={comparing} setOpen={setOpen} toggle={toggle} clear={() => setSelected([])} />
       </section>
+      {guides && <div id="guides" className={styles.guides}>{guides}</div>}
       {!overview?.milestones.length && <UpcomingMilestones overview={overview} />}
     </div>
   )

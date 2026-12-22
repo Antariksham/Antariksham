@@ -174,3 +174,4 @@
   .search input { font-size: 1rem; }
   .search input::placeholder { font-size: .82rem; }
 }
+.guides { scroll-margin-top: calc(var(--nav-height) + 16px); }

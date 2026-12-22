@@ -117,7 +117,10 @@ export function extractFaqs(html: string): FaqEntry[] {
 
 /** FAQPage JSON-LD, or null when the article has no usable FAQ block. */
 export function buildFaqJsonLd(html: string): JsonLd | null {
-  const faqs = extractFaqs(html)
+  return faqSchema(extractFaqs(html))
+}
+
+export function faqSchema(faqs: FaqEntry[]): JsonLd | null {
   if (faqs.length === 0) return null
 
   return {

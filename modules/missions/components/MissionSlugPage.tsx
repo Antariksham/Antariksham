@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Columns2, FileText, Navigation, PlayCircle, ShieldCheck } from 'lucide-react'
 import type { Mission, MissionCard, MissionReport, MissionTimeline } from '@/types/mission'
@@ -6,7 +7,9 @@ import { PROBE_FACTS } from '@/modules/deepspace/services/probeFacts'
 import { LanguageToggle } from '@/components/LanguageToggle'
 import { sectionHref, articleHref, HI_SANS, type LanguageCode } from '@/lib/i18n'
 import { formatDate } from '@/lib/utils'
-import { buildMissionJsonLd, buildBreadcrumbs } from '@/modules/seo/jsonLd'
+import { missionQuestions, type GuideLink } from '../services/missionGuides'
+import { GuideLinks, Questions } from './GuideLinks'
+import { buildMissionJsonLd, buildBreadcrumbs, faqSchema } from '@/modules/seo/jsonLd'
 import { siteConfig } from '@/config/site'
 import { statusMeta, typeLabel } from '../services/missionClassification'
 import { timelineStatusMeta, timelineImportanceMeta } from '../services/missionTimeline'
@@ -110,10 +113,11 @@ interface Props {
   mission: Mission
   related: MissionCard[]
   articles?: SearchArticleResult[]
+  guides?: GuideLink[]
   lang?: LanguageCode
 }
 
-export function MissionSlugPage({ mission: m, related, articles = [], lang = 'en' }: Props) {
+export function MissionSlugPage({ mission: m, related, articles = [], guides = [], lang = 'en' }: Props) {
   const { identity, classification, specifications, objectives, media, launch, agency } = m
   const hi = lang === 'hi'
   const status = statusMeta(classification.status)
@@ -148,6 +152,7 @@ export function MissionSlugPage({ mission: m, related, articles = [], lang = 'en
   const lead = m.language === 'en' ? identity.summary : ''
   const citations = Array.from(new Set([...m.review.sources.map(s => s.url), ...m.reports.map(r => r.url),
     ...events.map(e => externalUrl(e.sourceUrl)).filter(Boolean)]))
+  const questions = m.language === 'en' ? missionQuestions(m) : []
   const structured = [
     buildMissionJsonLd({
       name: m.name, slug: m.slug, language: m.language, description: m.description,
@@ -158,7 +163,8 @@ export function MissionSlugPage({ mission: m, related, articles = [], lang = 'en
     }, siteConfig),
     buildBreadcrumbs([{ name: 'Missions', path: '/missions' },
       { name: m.name, path: sectionHref('missions', m.slug, m.language) }], siteConfig),
-  ]
+    faqSchema(questions),
+  ].filter(Boolean)
 
   // A single ordered list drives both the anchored sections and their navigation.
   const sections: { id: string; label: string; heading: string; content: ReactNode }[] = []
@@ -239,6 +245,8 @@ export function MissionSlugPage({ mission: m, related, articles = [], lang = 'en
     })}
   </>)
 
+  if (questions.length) add('faq', 'FAQ', 'Frequently asked questions', <Questions questions={questions} />)
+
   add('sources', 'Sources', hi ? 'स्रोत और समीक्षा' : 'Sources & review', <>
     <MissionReviewPanel mission={m} hi={hi} />
     {m.updatedAt && <p className={css.note}>Page updated <time dateTime={m.updatedAt}>{formatDate(m.updatedAt.slice(0, 10))}</time></p>}
@@ -267,7 +275,7 @@ export function MissionSlugPage({ mission: m, related, articles = [], lang = 'en
     <article className={'container ' + css.page} lang={lang} style={hi ? { fontFamily: HI_SANS } : undefined}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <div className={css.top}>
-        <a href="/missions#explorer"><ArrowLeft size={16} /> Mission explorer</a>
+        <Link href="/missions#explorer"><ArrowLeft size={16} /> Mission explorer</Link>
         <LanguageToggle current={m.language} available={m.availableLanguages} hrefFor={c => sectionHref('missions', m.slug, c)} />
       </div>
       <header className={css.hero}>
@@ -301,7 +309,8 @@ export function MissionSlugPage({ mission: m, related, articles = [], lang = 'en
         <h2 id={id + '-title'}>{heading}</h2>
         {content}
       </section>)}
-      <a className="btn btn-outline" href="/missions#explorer"><ArrowLeft size={16} /> All missions</a>
+      <GuideLinks links={guides} />
+      <Link className="btn btn-outline" href="/missions#explorer"><ArrowLeft size={16} /> All missions</Link>
     </article>
   )
 }

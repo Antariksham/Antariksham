@@ -184,3 +184,4 @@
   .controls { right: 12px; }
   .hero .cta { padding-inline: 9px; }
 }
+.guides { display: inline-block; margin-top: 8px; color: var(--accent); font-size: .93rem; font-weight: 560; }

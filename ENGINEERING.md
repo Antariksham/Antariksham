@@ -42,6 +42,12 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+Mission guides link the directory, detail pages and relevant Explore topics.
+Curated agency, destination and comparison pages share eligibility rules with
+the sitemap. Annual pages use current editorial reviews and preserve date
+precision. See [the discovery audit](docs/MISSION-DISCOVERY.md) for route
+rules and release checks.
+
 The mission directory supports search, filtering, three views and comparisons.
 Mission detail pages use server-rendered sections with navigation, a schematic
 journey, timeline, science reports, media gallery and related missions. Editors
@@ -2169,6 +2175,9 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+After deployment, check mission discovery in Search Console. Compare
+impressions, clicks and search queries for guide and mission URLs separately.
 
 Review older mission records against primary sources. Add cited milestones,
 instrument descriptions and media credits where available. The journey
