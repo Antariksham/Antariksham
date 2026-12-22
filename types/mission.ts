@@ -126,6 +126,9 @@ export interface MissionCollaborator {
  * read-only in the specifications UI.
  */
 export interface MissionSpecifications {
+  dimensions:          string
+  propulsion:          string
+  instrumentNotes:     Record<string, string>
   launchVehicle:       string
   spacecraftName:      string
   manufacturer:        string
@@ -233,6 +236,7 @@ export interface MissionMedia {
  * schema change or a backward-compat break.
  */
 export interface MissionDetails {
+  reports?: MissionReport[]
   review?: MissionReview
   identity?:       MissionIdentity
   classification?: MissionClassification
@@ -242,7 +246,16 @@ export interface MissionDetails {
   media?:          MissionMedia
 }
 
+export interface MissionReport {
+  kind: 'finding' | 'publication' | 'update'
+  title: string
+  date: string
+  summary: string
+  url: string
+}
+
 export interface Mission {
+  reports: MissionReport[]
   review: MissionReview
   reviewState: ReviewState
   launchLabel: string
@@ -311,6 +324,7 @@ export interface MissionTimeline {
   sourceUrl?:           string
   image?:               string
   videoUrl?:            string
+  waypoint?:            boolean
   notes?:               string
 }
 

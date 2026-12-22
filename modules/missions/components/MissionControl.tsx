@@ -27,7 +27,7 @@ const FALLBACK_ICONS: Partial<Record<MissionCard['missionType'], typeof Satellit
   telescope: Telescope, crewed: Rocket, flyby: SatelliteDish,
 }
 
-export function MissionImage({ mission, hero = false }: { mission: MissionCard; hero?: boolean }) {
+export function MissionImage({ mission, hero = false, alt = '' }: { mission: Pick<MissionCard, 'missionType' | 'featuredImage'>; hero?: boolean; alt?: string }) {
   const [failed, setFailed] = useState(false)
   const src = mission.featuredImage
   const Icon = FALLBACK_ICONS[mission.missionType] || Satellite
@@ -37,11 +37,11 @@ export function MissionImage({ mission, hero = false }: { mission: MissionCard; 
     if (image?.complete && !image.naturalWidth) setFailed(true)
   }, [])
   return (
-    <div className={css.art} aria-hidden ref={checkImage} onErrorCapture={() => setFailed(true)}>
+    <div className={css.art} aria-hidden={!alt} ref={checkImage} onErrorCapture={() => setFailed(true)}>
       <div className={css.fallback} data-kind={mission.missionType}>
         <Icon size={64} strokeWidth={1.15} />
       </div>
-      {src && !failed && <SmartImage src={src} alt="" width={hero ? 1440 : 800} height={hero ? 800 : 450}
+      {src && !failed && <SmartImage src={src} alt={alt} width={hero ? 1440 : 800} height={hero ? 800 : 450}
         sizes={hero ? '(max-width: 1200px) 100vw, 1152px' : CARD_IMAGE_SIZES} priority={hero} />}
     </div>
   )

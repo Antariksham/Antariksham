@@ -1,3 +1,4 @@
+import { parseReports, validateReports } from '@/modules/missions/services/missionReports'
 import { revalidateTag } from 'next/cache'
 import { emptyReview, parseReview, validateReview } from '@/modules/missions/services/missionReview'
 import { NextRequest, NextResponse } from 'next/server'
@@ -47,6 +48,7 @@ function validateAll(payload: MissionPayload) {
     ...validateTimeline(payload.timeline),
     ...validateLaunch(payload.launch, payload.launchDate || ''),
     ...validateMedia(payload.media),
+    ...validateReports(payload.reports),
     ...validateReview(payload.review, payload.launchDate || ''),
   ]
 }
@@ -65,7 +67,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const review = body.review === undefined ? emptyReview() : parseReview(body.review)
     if (!review) return NextResponse.json({ error: 'Invalid mission review or source list.' }, { status: 400 })
-    const payload = buildPayload(body, review)
+    const reports = parseReports(body.reports === undefined ? [] : body.reports)
+    if (!reports) return NextResponse.json({ error: 'Invalid mission reports.' }, { status: 400 })
+    const payload = buildPayload(body, review, reports)
     const issues  = validateAll(payload)
     if (hasBlockingErrors(issues))
       return NextResponse.json({ error: errorsOnly(issues)[0].message, issues }, { status: 400 })
@@ -90,10 +94,12 @@ export async function PATCH(request: NextRequest) {
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
   try {
     const body = await request.json()
-    if (body.review === undefined) return NextResponse.json({ error: 'Reload the editor to include mission review data.' }, { status: 409 })
+    if (body.review === undefined || body.reports === undefined) return NextResponse.json({ error: 'Reload the editor to include review and report data.' }, { status: 409 })
     const review = parseReview(body.review)
     if (!review) return NextResponse.json({ error: 'Invalid mission review or source list.' }, { status: 400 })
-    const payload = buildPayload(body, review)
+    const reports = parseReports(body.reports)
+    if (!reports) return NextResponse.json({ error: 'Invalid mission reports.' }, { status: 400 })
+    const payload = buildPayload(body, review, reports)
     const issues  = validateAll(payload)
     if (hasBlockingErrors(issues))
       return NextResponse.json({ error: errorsOnly(issues)[0].message, issues }, { status: 400 })
@@ -130,7 +136,7 @@ export async function DELETE(request: NextRequest) {
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function buildPayload(body: any, review: MissionPayload['review']): MissionPayload {
+function buildPayload(body: any, review: MissionPayload['review'], reports: MissionPayload['reports']): MissionPayload {
   const name = String(body.name || '').trim()
 
   // Advanced timeline (Feature 5) — normalise each event (adds ids, syncs
@@ -147,7 +153,7 @@ function buildPayload(body: any, review: MissionPayload['review']): MissionPaylo
   identity.pressKit  = coerceUrl(identity.pressKit)
 
   return {
-    name, review,
+    name, review, reports,
     slug:          String(body.slug || slugify(name)).trim(),
     description:   String(body.description || '').trim(),
     agencyId:      body.agencyId      ? String(body.agencyId).trim()      : null,

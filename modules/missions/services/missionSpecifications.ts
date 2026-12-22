@@ -9,12 +9,12 @@ import type { MissionSpecifications } from '@/types/mission'
 import type { FieldIssue } from './missionValidation'
 
 /** Keys of the scalar (string) specification fields (excludes `instruments`). */
-export type SpecTextKey = Exclude<keyof MissionSpecifications, 'instruments'>
+export type SpecTextKey = Exclude<keyof MissionSpecifications, 'instruments' | 'instrumentNotes'>
 
 /** Scalar (string) specification fields, in display order. */
 export const SPEC_TEXT_FIELDS: SpecTextKey[] = [
   'spacecraftName', 'manufacturer', 'missionFamily', 'program',
-  'launchVehicle', 'orbitType',
+  'launchVehicle', 'orbitType', 'dimensions', 'propulsion',
   'launchMass', 'dryMass', 'payloadMass',
   'missionDuration', 'expectedLifetime', 'powerSource', 'powerOutput',
   'communicationSystem', 'primaryPayload', 'secondaryPayload', 'budget',
@@ -22,6 +22,7 @@ export const SPEC_TEXT_FIELDS: SpecTextKey[] = [
 
 export function emptySpecifications(): MissionSpecifications {
   return {
+    dimensions: '', propulsion: '', instrumentNotes: {},
     launchVehicle: '', spacecraftName: '', manufacturer: '',
     launchMass: '', dryMass: '', payloadMass: '',
     missionDuration: '', expectedLifetime: '', powerSource: '', powerOutput: '',
@@ -53,6 +54,13 @@ export function normalizeSpecifications(raw: unknown): MissionSpecifications {
     if (typeof v === 'string') base[key] = v.trim()
   }
   base.instruments = strArray(obj.instruments)
+  const notes = obj.instrumentNotes
+  if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+    base.instrumentNotes = Object.fromEntries(base.instruments.flatMap(name => {
+      const note = (notes as Record<string, unknown>)[name]
+      return typeof note === 'string' && note.trim() ? [[name, note.trim()]] : []
+    }))
+  }
   return base
 }
 
@@ -101,7 +109,7 @@ const SPEC_LABELS: Record<string, string> = {
   powerOutput: 'Power Output', communicationSystem: 'Communication System',
   primaryPayload: 'Primary Payload', secondaryPayload: 'Secondary Payload',
   budget: 'Mission Budget', orbitType: 'Orbit Type', missionFamily: 'Mission Family',
-  program: 'Program',
+  program: 'Program', dimensions: 'Dimensions', propulsion: 'Propulsion',
 }
 
 const MEASUREMENT_FIELDS: SpecTextKey[] = ['launchMass', 'dryMass', 'payloadMass', 'powerOutput']
@@ -139,6 +147,8 @@ export function validateSpecifications(s: MissionSpecifications): FieldIssue[] {
     if (v && v.length > specLimit(field))
       issues.push({ field, level: 'error', message: `${SPEC_LABELS[field]} must be ${specLimit(field)} characters or fewer.` })
   }
+  if (Object.values(s.instrumentNotes).some(note => note.length > 600))
+    issues.push({ field: 'instruments', level: 'error', message: 'Instrument descriptions must be 600 characters or fewer.' })
   if (s.instruments.some(i => i.length > 120))
     issues.push({ field: 'instruments', level: 'error', message: 'Instrument names must be 120 characters or fewer.' })
 

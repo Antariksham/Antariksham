@@ -5,6 +5,8 @@ import { useRouter }  from 'next/navigation'
 import { slugify }    from '@/lib/utils'
 import type { MissionTimeline, MissionIdentity, MissionClassification, MissionSpecifications, MissionObjectives, MissionLaunch, MissionMedia } from '@/types/mission'
 import type { AdminMissionFull, AgencyOption } from '@/modules/admin/services/adminMissions'
+import { MissionReportFields } from './MissionReportFields'
+import { validateReports } from '@/modules/missions/services/missionReports'
 import { MissionReviewFields } from './MissionReviewFields'
 import { emptyReview, invalidateReview, validateReview } from '@/modules/missions/services/missionReview'
 import { Save, Globe, AlertCircle, Info } from 'lucide-react'
@@ -30,6 +32,7 @@ import {
 } from '@/modules/missions/services/missionValidation'
 
 interface FormState {
+  reports: AdminMissionFull['reports']
   review: AdminMissionFull['review']
   name:             string
   slug:             string
@@ -56,6 +59,7 @@ export function MissionForm({ mode, mission, agencies }: Props) {
   const router = useRouter()
 
   const [form, setForm] = useState<FormState>({
+    reports:          mission?.reports || [],
     review:           mission?.review || emptyReview(),
     name:             mission?.name          || '',
     slug:             mission?.slug          || '',
@@ -88,9 +92,10 @@ export function MissionForm({ mode, mission, agencies }: Props) {
       ...validateObjectives(form.objectives),
       ...validateLaunch(form.launch, form.launchDate),
       ...validateMedia(form.media),
+      ...validateReports(form.reports),
       ...validateReview(form.review, form.launchDate),
     ],
-    [form.name, form.slug, form.description, form.identity, form.specifications, form.objectives, form.launch, form.launchDate, form.media, form.review],
+    [form.name, form.slug, form.description, form.identity, form.specifications, form.objectives, form.launch, form.launchDate, form.media, form.review, form.reports],
   )
   // Live completeness score + checklist (Feature 8) — informational; it does not
   // gate saving (that stays with the blocking errors above), so legacy/partial
@@ -402,6 +407,11 @@ export function MissionForm({ mode, mission, agencies }: Props) {
           onLaunchDateChange={d => set('launchDate', d)}
           pressKit={form.identity.pressKit}
         />
+
+        <GroupHeading hint="Add dated findings, publications and agency announcements. Each entry needs its own source.">
+          Research and updates
+        </GroupHeading>
+        <MissionReportFields value={form.reports} onChange={v => set('reports', v)} />
 
         <GroupHeading hint="Cite the evidence for this mission. Leave review dates blank while research is in progress.">
           Sources and editorial review

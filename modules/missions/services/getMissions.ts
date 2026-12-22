@@ -1,3 +1,4 @@
+import { publicReports } from './missionReports'
 import { normalizeCards } from './missionCards'
 import { launchDay, readReview, reviewState, scheduleLabel } from './missionReview'
 import { contentDate } from '@/modules/seo/contentDate'
@@ -170,32 +171,6 @@ export async function getAllMissionSlugs(): Promise<string[]> {
   return (data || []).map((r: any) => r.slug)
 }
 
-export async function getRelatedMissions(
-  missionId: string,
-  limit = 3,
-  lang: LanguageCode = DEFAULT_LANGUAGE,
-): Promise<MissionCard[]> {
-  const { data, error } = await fetchCards(query => query
-    .neq('id', missionId)
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit))
-
-  if (error) return []
-  const cards = normalizeCards(data || [])
-  if (lang === DEFAULT_LANGUAGE || cards.length === 0) return cards
-
-  // Overlay translated names (tolerant — English on any failure).
-  const { data: tr } = await supabase
-    .from('mission_translations')
-    .select('mission_id, name')
-    .in('mission_id', cards.map(c => c.id))
-    .eq('language_code', lang)
-    .eq('is_published', true)
-  if (!tr) return cards
-  const names = new Map((tr as any[]).map(r => [r.mission_id, r.name]))
-  return cards.map(c => ({ ...c, name: names.get(c.id) || c.name }))
-}
-
 // ── Normalizers ───────────────────────────────────────────────
 
 function normalizeFull(
@@ -207,6 +182,12 @@ function normalizeFull(
   const day = launchDay(row.launch_date)
   const review = readReview(row.details?.review, day)
   const state = reviewState(review)
+  const classification = effectiveClassification(row.details?.classification, {
+    status: row.status, missionType: row.mission_type, destination: row.destination || '',
+  })
+  // The editor maps in-development to a default stage. Readers should see
+  // the original, broader status until an editor has selected that stage.
+  if (!row.details?.classification?.status) classification.status = row.status
   const ag = row.space_agencies
   const t = lang !== DEFAULT_LANGUAGE ? translations.find(x => x.language_code === lang) || null : null
   const served: LanguageCode = t ? lang : DEFAULT_LANGUAGE
@@ -227,12 +208,13 @@ function normalizeFull(
     featuredImage: row.featured_image || null,
     destination:   row.destination || null,
     featured:      row.featured || false,
-    timeline:      normalizeTimeline(row.timeline),
+    reports:       publicReports(row.details?.reports),
+    timeline:      normalizeTimeline(row.timeline).map(event => {
+      delete event.notes // Internal notes must never cross the public rendering boundary.
+      return event
+    }),
     identity:      identityFromDetails(row.details),
-    classification: effectiveClassification(
-      row.details?.classification,
-      { status: row.status, missionType: row.mission_type, destination: row.destination || '' },
-    ),
+    classification,
     collaborators,
     specifications: specificationsFromDetails(row.details),
     objectives:     objectivesFromDetails(row.details),

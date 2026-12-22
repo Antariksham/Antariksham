@@ -54,7 +54,8 @@ export function indexMission(row: CatalogueRow) {
   const specs = normalizeSpecifications(row.specifications)
   specs.launchVehicle ||= launch.rocket
   const card: ExplorerCard = {
-    ...base, types: cls.types, destinations: cls.destinations, year, specs,
+    // Instrument explanations belong on the detail page only.
+    ...base, types: cls.types, destinations: cls.destinations, year, specs: { ...specs, instrumentNotes: {} },
     objective: identity.objective, review: reviewState(review), reviewedOn: review.reviewedOn,
     outcome: launch.success,
   }
@@ -72,7 +73,7 @@ export function indexMission(row: CatalogueRow) {
   const names = fold([title, row.slug, identity.shortName, identity.acronym, identity.alias, specs.spacecraftName].join(' '))
   const metadata = fold([agency, base.agency?.name, ...cls.destinations, ...bodies.map(b => b.aliases),
     ...cls.types.map(typeLabel), base.missionType, cls.status, row.status, year, specs.launchVehicle,
-    specs.program, specs.missionFamily, ...specs.instruments].join(' '))
+    specs.program, specs.missionFamily, specs.propulsion, ...specs.instruments].join(' '))
   const text = fold([row.description, identity.summary, identity.objective, identity.subtitle].join(' '))
   return { card, options, title, names, metadata, text, date: review.target || base.launchDate || '' }
 }

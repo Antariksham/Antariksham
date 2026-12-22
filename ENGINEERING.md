@@ -42,6 +42,15 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The mission directory supports search, filtering, three views and comparisons.
+Mission detail pages use server-rendered sections with navigation, a schematic
+journey, timeline, science reports, media gallery and related missions. Editors
+can mark intermediate stops in timeline order, add instrument explanations,
+and attach dated sources to findings, publications and agency updates.
+Reports use the existing `missions.details.reports` JSON field. Internal timeline
+notes stay in the editor. Public pages suppress missing sections and preserve
+the precision and review state of launch schedules.
+
 Article images display the caption, a distinct credit and the copyright holder.
 Featured images use the saved article metadata. New inline images use the
 same formatting when inserted through either editor mode. Credits alone do
@@ -2160,6 +2169,11 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+Review older mission records against primary sources. Add cited milestones,
+instrument descriptions and media credits where available. The journey
+diagram shows selected stages and the primary destination. A measured
+trajectory would require time-stamped ephemerides and a reference frame.
 
 ESLint 9 is the newest major supported by eslint-config-next 15.5.31,
 and its upstream support has ended. Move to a supported ESLint release

@@ -101,6 +101,9 @@ export function NavProgress() {
 
     // popstate covers browser back/forward, which can also hit slow routes.
     function onPopState() {
+      // Section anchors also emit popstate, but never commit a new route.
+      if (window.location.pathname === pathname &&
+          new URLSearchParams(window.location.search).toString() === searchParams.toString()) return
       start()
     }
 
@@ -110,7 +113,7 @@ export function NavProgress() {
       document.removeEventListener('click', onClick, { capture: true })
       window.removeEventListener('popstate', onPopState)
     }
-  }, [start])
+  }, [start, pathname, searchParams])
 
   // Clear any pending timers on unmount.
   useEffect(

@@ -35,6 +35,8 @@ const fields: [string, (m: ExplorerCard) => string][] = [
   ['Objective', m => m.objective],
   ['Spacecraft', m => m.specs.spacecraftName],
   ['Launch vehicle', m => m.specs.launchVehicle],
+  ['Dimensions', m => m.specs.dimensions],
+  ['Propulsion', m => m.specs.propulsion],
   ['Launch mass', m => m.specs.launchMass],
   ['Payload mass', m => m.specs.payloadMass],
   ['Instruments', m => m.specs.instruments.join(', ')],

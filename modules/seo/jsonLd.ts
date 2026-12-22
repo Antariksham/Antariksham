@@ -134,6 +134,8 @@ export function buildFaqJsonLd(html: string): JsonLd | null {
 // ── Missions ─────────────────────────────────────────────────────────────────
 
 export interface MissionSeoInput {
+  updatedAt?: string
+  citations?: string[]
   language?: LanguageCode
   name:          string
   slug:          string
@@ -160,6 +162,9 @@ export function buildMissionJsonLd(m: MissionSeoInput, site: SiteInfo): JsonLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'CreativeWork',
+    dateModified: m.updatedAt || undefined,
+    inLanguage: m.language,
+    citation: m.citations?.length ? m.citations : undefined,
     name: m.name,
     headline: m.name,
     description: m.summary || m.description || undefined,

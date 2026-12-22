@@ -34,7 +34,7 @@ const catalogue = unstable_cache(async (today: string) => {
     featured: spotlightMissions(cards.filter((_, i) => rows[i].featured), cards.slice(0, 12)),
     entries,
   }
-}, ['mission-explorer-v1'], { revalidate: 120, tags: ['mission-catalogue'] })
+}, ['mission-explorer-v2'], { revalidate: 120, tags: ['mission-catalogue'] })
 
 export async function getMissionCatalogue() {
   try {

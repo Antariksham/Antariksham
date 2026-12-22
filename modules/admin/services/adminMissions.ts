@@ -1,4 +1,5 @@
-import type { MissionReview, ReviewState } from '@/types/mission'
+import { parseReports } from '@/modules/missions/services/missionReports'
+import type { MissionReport, MissionReview, ReviewState } from '@/types/mission'
 import { emptyReview, parseReview, launchDay, readReview, reviewState, scheduleLabel } from '@/modules/missions/services/missionReview'
 import { supabaseAdmin } from '@/lib/supabase'
 import { enforceSingleFeatured } from './featuredExclusive'
@@ -93,6 +94,7 @@ export async function getAdminMissions({
 }
 
 export interface AdminMissionFull {
+  reports: MissionReport[]
   review: MissionReview
   id: string; name: string; slug: string; description: string
   agencyId: string; status: MissionStatus; missionType: MissionType
@@ -138,6 +140,7 @@ export async function getAdminMissionById(id: string): Promise<AdminMissionFull 
     destination: data.destination || '', launchDate: launchDay(data.launch_date),
     featuredImage: data.featured_image || null, featured: data.featured || false,
     timeline: normalizeTimeline(data.timeline),
+    reports: parseReports(data.details?.reports) || [],
     review: parseReview(data.details?.review) || emptyReview(),
     identity: identityFromDetails(data.details),
     classification: effectiveClassification(
@@ -152,6 +155,7 @@ export async function getAdminMissionById(id: string): Promise<AdminMissionFull 
 }
 
 export interface MissionPayload {
+  reports: MissionReport[]
   review: MissionReview
   name: string; slug: string; description: string; agencyId: string | null
   launchDate: string | null; featuredImage: string | null
@@ -211,6 +215,7 @@ function buildDetails(p: MissionPayload): MissionDetails {
   // Enhanced media (Feature 7).
   const media = normalizeMedia(p.media || emptyMedia())
   if (!isMediaEmpty(media)) details.media = media
+  if (p.reports.length) details.reports = p.reports
   if (p.review.sources.length || p.review.schedule !== 'unspecified' || p.review.reviewedOn)
     details.review = p.review
   return details
@@ -226,7 +231,7 @@ export async function createAdminMission(p: MissionPayload): Promise<{ id: strin
     .select('id').single()
 
   // Retry without `details` if the column isn't there yet (core mission still saves).
-  if (error && !details.review && isMissingDetailsColumn(error)) {
+  if (error && !details.review && !details.reports && !details.specifications && isMissingDetailsColumn(error)) {
     ({ data, error } = await db.from('missions').insert(baseMissionColumns(p)).select('id').single())
   }
 
@@ -249,7 +254,7 @@ export async function updateAdminMission(id: string, p: MissionPayload): Promise
     .update({ ...record, details })
     .eq('id', id)
 
-  if (error && !details.review && isMissingDetailsColumn(error)) {
+  if (error && !details.review && !details.reports && !details.specifications && isMissingDetailsColumn(error)) {
     ({ error } = await db.from('missions').update(record).eq('id', id))
   }
 

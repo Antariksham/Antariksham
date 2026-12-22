@@ -24,7 +24,7 @@ export function buildMissionMetadata(mission: Mission, lang: LanguageCode): Meta
     // As with articles: the hero image when the mission has one, otherwise a
     // generated card. `images: []` used to leave these shares with no card.
     image:       mission.featuredImage,
-    imageAlt:    mission.name,
+    imageAlt:    mission.media?.hero.alt || mission.name,
     fallbackImagePath: ogCardPath({ title: mission.name, eyebrow: 'Mission' }),
     locale:      lang === 'hi' ? 'hi_IN' : 'en_US',
   })

@@ -1,4 +1,5 @@
-import { getMissionBySlug, getRelatedMissions } from '@/modules/missions/services/getMissions'
+import { missionExtras } from '@/modules/missions/services/missionExtras'
+import { getMissionBySlug } from '@/modules/missions/services/getMissions'
 import { buildMissionMetadata } from '@/modules/missions/services/missionMetadata'
 import { MissionSlugPage } from '@/modules/missions/components/MissionSlugPage'
 import { notFound } from 'next/navigation'
@@ -25,7 +26,6 @@ export default async function MissionPage(
   const mission = await getMissionBySlug((await params).slug, LANG)
   if (!mission) notFound()
 
-  const related = await getRelatedMissions(mission.id, 3)
-
-  return <MissionSlugPage mission={mission} related={related} lang={LANG} />
+  const extras = await missionExtras(mission, LANG)
+  return <MissionSlugPage mission={mission} {...extras} lang={LANG} />
 }
