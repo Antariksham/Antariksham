@@ -43,6 +43,11 @@ export function MissionSpecificationsFields({ value, onChange, destinations }: P
         <SpecField label="Orbit Type" placeholder="e.g. Sun-synchronous LEO" value={value.orbitType} onChange={v => set('orbitType', v)} />
       </Row2>
 
+      <Row2>
+        <SpecField label="Dimensions" placeholder="Include units and deployed configuration" value={value.dimensions} onChange={v => set('dimensions', v)} />
+        <SpecField label="Propulsion" placeholder="Engine or thruster system" value={value.propulsion} onChange={v => set('propulsion', v)} />
+      </Row2>
+
       {/* Mass */}
       <div>
         <SubLabel hint="Include a unit — e.g. “2,600 kg”.">Mass</SubLabel>
@@ -81,6 +86,12 @@ export function MissionSpecificationsFields({ value, onChange, destinations }: P
         onRemove={v => set('instruments', value.instruments.filter(i => i !== v))}
         allowCustom
       />
+
+      {value.instruments.map(name => (
+        <SpecField key={name} label={name + ' · What it measures'} placeholder="Describe the instrument’s purpose"
+          value={Object.hasOwn(value.instrumentNotes, name) ? value.instrumentNotes[name] : ''}
+          onChange={v => set('instrumentNotes', { ...value.instrumentNotes, [name]: v })} />
+      ))}
 
       {/* Budget */}
       <SpecField label="Mission Budget" hint="Optional" placeholder="e.g. $2.7 billion" value={value.budget} onChange={v => set('budget', v)} />

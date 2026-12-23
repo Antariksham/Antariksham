@@ -42,6 +42,47 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The Missions view in `/admin/analytics` shows external arrivals, search
+views, guide-to-profile clicks, page rankings and sharing actions. The
+server validates events against the public catalogue before writing to
+the private `mission_events` table. Article totals remain separate.
+See [measurement and rollout](docs/MISSION-DISCOVERY.md#measuring-acquisition)
+for attribution limits, privacy signals and the pause switch.
+
+Mission profiles reuse successful database lookups and related articles
+across requests with a 120-second revalidation interval. Admin saves
+invalidate the affected caches. Time-sensitive review labels are recomputed
+on each profile request. The public explorer sends only comparison fields
+from specifications, and the share dialog loads its options on demand.
+
+Mission profiles, published guides and two-to-four-mission comparisons
+support sharing links and downloading landscape and story PNGs. The
+`/og/mission` renderer accepts only public mission paths, uses local artwork
+and builds the QR destination from the configured site URL. The guide feed
+at `/missions/feed.xml` and featured links on the homepage use the published
+guide snapshots. See [distribution details](docs/MISSION-DISCOVERY.md#sharing-and-distribution).
+
+The guide library at `/admin/mission-guides` supports new subjects, FAQ
+editing, featured comparisons, search overrides and draft review. A private
+`mission_guides` table stores the current draft and published snapshot under
+a stable path. The admin API checks active membership and uses the revision
+in every update. Public pages read only published snapshots via the server.
+
+Mission guides link the directory, detail pages and relevant Explore topics.
+Curated agency, destination and comparison pages share eligibility rules with
+the sitemap. Annual pages use current editorial reviews and preserve date
+precision. See [the discovery audit](docs/MISSION-DISCOVERY.md) for route
+rules and release checks.
+
+The mission directory supports search, filtering, three views and comparisons.
+Mission detail pages use server-rendered sections with navigation, a schematic
+journey, timeline, science reports, media gallery and related missions. Editors
+can mark intermediate stops in timeline order, add instrument explanations,
+and attach dated sources to findings, publications and agency updates.
+Reports use the existing `missions.details.reports` JSON field. Internal timeline
+notes stay in the editor. Public pages suppress missing sections and preserve
+the precision and review state of launch schedules.
+
 Article images display the caption, a distinct credit and the copyright holder.
 Featured images use the saved article metadata. New inline images use the
 same formatting when inserted through either editor mode. Credits alone do
@@ -2160,6 +2201,21 @@ the equity is real and dropping it is a permanent loss.
 ---
 
 ## 10. Remaining work / roadmap
+
+Verify deployment of both `mission_guides` and `mission_events`, then use
+**Import and publish** in the guide library for the original eight pages.
+See the
+[release instructions](docs/MISSION-DISCOVERY.md#guide-publishing-and-first-release).
+
+After the first guide import, verify the RSS feed, feature the desired guides
+and check social previews on deployed URLs. After deployment, check mission
+discovery in Search Console. Compare
+impressions, clicks and search queries for guide and mission URLs separately.
+
+Review older mission records against primary sources. Add cited milestones,
+instrument descriptions and media credits where available. The journey
+diagram shows selected stages and the primary destination. A measured
+trajectory would require time-stamped ephemerides and a reference frame.
 
 ESLint 9 is the newest major supported by eslint-config-next 15.5.31,
 and its upstream support has ended. Move to a supported ESLint release

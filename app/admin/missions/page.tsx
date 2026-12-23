@@ -1,6 +1,6 @@
 import Link                   from 'next/link'
 import { getAdminMissions }   from '@/modules/admin/services/adminMissions'
-import { formatDate }         from '@/lib/utils'
+import { REVIEW_LABELS } from '@/modules/missions/services/missionReview'
 import { Plus, Rocket, Star, CheckCircle, Clock, AlertCircle, XCircle } from 'lucide-react'
 import { MissionRowActions }  from '@/modules/admin/components/MissionRowActions'
 
@@ -50,7 +50,7 @@ export default async function AdminMissionsPage({
             Missions
           </h1>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'rgba(var(--ink),0.82)', margin: '4px 0 0', letterSpacing: '0.06em' }}>
-            {total} mission{total !== 1 ? 's' : ''} total
+            <Link href="/admin/mission-guides" style={{ color: 'var(--accent)' }}>Manage guides →</Link> · {total} mission{total !== 1 ? 's' : ''} total
           </p>
         </div>
 
@@ -157,6 +157,7 @@ export default async function AdminMissionsPage({
                   <p style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'rgba(var(--ink),0.78)', margin: 0, letterSpacing: '0.04em' }}>
                     {m.agencyName && <span style={{ marginRight: '8px', color: 'var(--accent)' }}>{m.agencyName}</span>}
                     {m.destination && <span>→ {m.destination}</span>}
+                    <span style={{ display: 'block', marginTop: 4, color: m.reviewState === 'due' ? 'var(--gold)' : 'var(--text-muted)' }}>{REVIEW_LABELS[m.reviewState]}</span>
                   </p>
                 </div>
 
@@ -175,7 +176,7 @@ export default async function AdminMissionsPage({
 
                 {/* Launch date */}
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'rgba(var(--ink),0.82)' }}>
-                  {m.launchDate ? formatDate(m.launchDate) : '—'}
+                  {m.launchLabel || '—'}
                 </span>
 
                 {/* Actions */}

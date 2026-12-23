@@ -92,6 +92,8 @@ export function normalizeTimelineEvent(raw: unknown): MissionTimeline {
     sourceUrl:           str(e.sourceUrl).trim(),
     image:               str(e.image).trim(),
     videoUrl:            str(e.videoUrl).trim(),
+    waypoint:            typeof e.waypoint === 'boolean' ? e.waypoint
+      : ['Flyby', 'Orbit Insertion', 'Landing', 'Stage Separation', 'Docking', 'Undocking'].includes(str(e.eventType).trim()),
     notes:               str(e.notes).trim(),
   }
 }

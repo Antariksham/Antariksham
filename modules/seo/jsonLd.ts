@@ -117,7 +117,10 @@ export function extractFaqs(html: string): FaqEntry[] {
 
 /** FAQPage JSON-LD, or null when the article has no usable FAQ block. */
 export function buildFaqJsonLd(html: string): JsonLd | null {
-  const faqs = extractFaqs(html)
+  return faqSchema(extractFaqs(html))
+}
+
+export function faqSchema(faqs: FaqEntry[]): JsonLd | null {
   if (faqs.length === 0) return null
 
   return {
@@ -134,6 +137,8 @@ export function buildFaqJsonLd(html: string): JsonLd | null {
 // ── Missions ─────────────────────────────────────────────────────────────────
 
 export interface MissionSeoInput {
+  updatedAt?: string
+  citations?: string[]
   language?: LanguageCode
   name:          string
   slug:          string
@@ -160,6 +165,9 @@ export function buildMissionJsonLd(m: MissionSeoInput, site: SiteInfo): JsonLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'CreativeWork',
+    dateModified: m.updatedAt || undefined,
+    inLanguage: m.language,
+    citation: m.citations?.length ? m.citations : undefined,
     name: m.name,
     headline: m.name,
     description: m.summary || m.description || undefined,

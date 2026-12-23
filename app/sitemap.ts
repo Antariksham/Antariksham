@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { siteConfig } from '@/config/site'
 import { articleListEntries, contentEntries } from '@/modules/seo/sitemap'
+import { getMissionGuides } from '@/modules/missions/services/getMissionGuides'
 import { getSitemapRows } from '@/modules/seo/getSitemapRows'
 import { getAllAuthorSlugs }    from '@/modules/authors/services/getAuthors'
 import { TOPICS }               from '@/modules/explore/services/topics'
@@ -34,11 +35,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/terms',            priority: 0.3, freq: 'yearly'  },
   ]
 
-  const [articles, missions, learn, authorSlugs] = await Promise.all([
+  const [articles, missions, learn, authorSlugs, guides] = await Promise.all([
     getSitemapRows('articles').catch(() => []),
     getSitemapRows('missions').catch(() => []),
     getSitemapRows('learn').catch(() => []),
     getAllAuthorSlugs().catch(() => []),
+    getMissionGuides().catch(() => []),
   ])
 
   // Static pages and author profiles have no reliable edit timestamp.
@@ -48,6 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticRoutes,
+    ...guides.filter(g => g.indexable).map(g => ({ url: base + g.path, changeFrequency: 'daily' as const })),
     ...articleListEntries(base),
     ...contentEntries(base, 'articles', articles),
     ...contentEntries(base, 'missions', missions),

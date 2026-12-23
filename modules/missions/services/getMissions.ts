@@ -1,8 +1,12 @@
+import { unstable_cache } from 'next/cache'
+import { publicReports } from './missionReports'
+import { normalizeCards } from './missionCards'
+import { launchDay, readReview, reviewState, scheduleLabel } from './missionReview'
 import { contentDate } from '@/modules/seo/contentDate'
 import { cache } from 'react'
 import { supabase } from '@/lib/supabase'
 import type {
-  Mission, MissionCard, MissionStatus, MissionType,
+  Mission, MissionCard,
   MissionCollaborator, CollaboratorRole, AgencyRef,
 } from '@/types/mission'
 import { identityFromDetails } from './missionIdentity'
@@ -16,7 +20,7 @@ import { DEFAULT_LANGUAGE, isLanguageCode, type LanguageCode } from '@/lib/i18n'
 
 // Detects "column missions.details does not exist" so the public mission page
 // keeps rendering before migration 20260726140000_mission_details.sql is applied.
-function isMissingDetailsColumn(error: any): boolean {
+export function isMissingDetailsColumn(error: any): boolean {
   const msg = (error?.message || '').toLowerCase()
   return msg.includes('details') && (msg.includes('does not exist') || msg.includes('column') || error?.code === '42703')
 }
@@ -42,6 +46,18 @@ const MISSION_CARD_SELECT = `
   space_agencies ( name, short_name )
 `
 
+// Fetch only review and short copy from details, avoiding galleries and timelines.
+function cardQuery(withReview: boolean) {
+  const select = withReview ? MISSION_CARD_SELECT + ', review:details->review, summary:details->identity->>summary' : MISSION_CARD_SELECT
+  return supabase.from('missions').select(select)
+}
+
+type CardQuery = ReturnType<typeof cardQuery>
+async function fetchCards(configure: (query: CardQuery) => CardQuery) {
+  const result = await configure(cardQuery(true))
+  return isMissingDetailsColumn(result.error) ? await configure(cardQuery(false)) : result
+}
+
 const MISSION_FULL_SELECT_BASE = `
   id, name, slug, description, status, launch_date,
   mission_type, featured_image, destination, featured,
@@ -50,55 +66,6 @@ const MISSION_FULL_SELECT_BASE = `
 `
 const MISSION_FULL_SELECT = `${MISSION_FULL_SELECT_BASE}, details`
 
-export async function getMissions({
-  page    = 1,
-  perPage = 12,
-  status,
-  type,
-}: {
-  page?    : number
-  perPage? : number
-  status?  : MissionStatus
-  type?    : MissionType
-} = {}) {
-  const from = (page - 1) * perPage
-  const to   = from + perPage - 1
-
-  let query = supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT, { count: 'exact' })
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .range(from, to)
-
-  if (status) query = query.eq('status', status)
-  if (type)   query = query.eq('mission_type', type)
-
-  const { data, error, count } = await query
-
-  if (error) {
-    console.error('getMissions error:', error)
-    return { missions: [], total: 0, totalPages: 0 }
-  }
-
-  return {
-    missions:   normalizeCards(data || []),
-    total:      count || 0,
-    totalPages: Math.ceil((count || 0) / perPage),
-  }
-}
-
-export async function getFeaturedMissions(limit = 4): Promise<MissionCard[]> {
-  const { data, error } = await supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
-    .eq('featured', true)
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit)
-
-  if (error) return []
-  return normalizeCards(data || [])
-}
-
 // Homepage "Active & Upcoming Missions" grid. Driven by status, NOT the
 // `featured` flag — `featured` is exclusive (only one row can hold it), so
 // relying on it here would let the grid show at most one mission. Filtering by
@@ -106,55 +73,69 @@ export async function getFeaturedMissions(limit = 4): Promise<MissionCard[]> {
 // featured for the hero. Active/upcoming missions come first; if there aren't
 // enough to fill the grid, it tops up with the most recent missions of any
 // status so the section never looks sparse.
-export async function getActiveMissions(limit = 4): Promise<MissionCard[]> {
-  const { data, error } = await supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
+export async function getActiveMissions(limit = 4): Promise<MissionCard[] | null> {
+  const { data, error } = await fetchCards(query => query
     .in('status', ['active', 'upcoming'])
     .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit)
+    .limit(limit))
 
-  if (error) return []
+  if (error) return null
   const primary = data || []
   if (primary.length >= limit) return normalizeCards(primary)
 
   // Top up with the most recent missions of any other status.
   const excludeIds = primary.map((m: any) => m.id)
-  let fill = supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
-    .not('status', 'in', '(active,upcoming)')
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit - primary.length)
-  if (excludeIds.length) fill = fill.not('id', 'in', `(${excludeIds.join(',')})`)
-
-  const { data: extra } = await fill
+  const { data: extra, error: fillError } = await fetchCards(query => {
+    if (excludeIds.length) query = query.not('id', 'in', `(${excludeIds.join(',')})`)
+    return query.not('status', 'in', '(active,upcoming)')
+      .order('launch_date', { ascending: false, nullsFirst: false })
+      .limit(limit - primary.length)
+  })
+  if (fillError && !primary.length) return null
   return normalizeCards([...primary, ...(extra || [])])
 }
 
-// Wrapped in cache() so the page's generateMetadata + body share one read.
-export const getMissionBySlug = cache(async (
-  slug: string,
-  lang: LanguageCode = DEFAULT_LANGUAGE,
-): Promise<Mission | null> => {
+// Only successful public lookups belong in the cross-request cache. A miss
+// must not persist under arbitrary URLs or hide newly published missions.
+class MissingMission extends Error {}
+const missionRecord = unstable_cache(async (slug: string) => {
   let { data, error }: { data: any; error: any } = await supabase
     .from('missions')
     .select(MISSION_FULL_SELECT)
     .eq('slug', slug)
-    .single()
+    .maybeSingle()
 
   // Degrade gracefully if the details migration hasn't been applied yet.
   if (error && isMissingDetailsColumn(error)) {
-    ({ data, error } = await supabase.from('missions').select(MISSION_FULL_SELECT_BASE).eq('slug', slug).single())
+    ({ data, error } = await supabase.from('missions').select(MISSION_FULL_SELECT_BASE).eq('slug', slug).maybeSingle())
   }
 
-  if (error || !data) return null
+  if (error) {
+    console.error('Mission lookup failed', error.code)
+    throw new Error('Mission temporarily unavailable')
+  }
+  if (!data) throw new MissingMission()
 
   const [translations, collaborators] = await Promise.all([
     fetchMissionTranslations(data.id),
     fetchCollaborators((data as any).details?.classification),
   ])
-  return normalizeFull(data, lang, translations, collaborators)
+  return { data, translations, collaborators }
+}, ['public-mission-v1'], { revalidate: 120, tags: ['mission-catalogue'] })
+
+// Recompute review deadlines, schedules and language fallback for each
+// request. Metadata and the page body still share the same result.
+export const getMissionBySlug = cache(async (
+  slug: string,
+  lang: LanguageCode = DEFAULT_LANGUAGE,
+): Promise<Mission | null> => {
+  try {
+    const { data, translations, collaborators } = await missionRecord(slug)
+    return normalizeFull(data, lang, translations, collaborators)
+  } catch (error) {
+    if (error instanceof MissingMission) return null
+    throw error
+  }
 })
 
 // Resolve the partner / commercial / institution agency ids stored in a
@@ -205,52 +186,7 @@ export async function getAllMissionSlugs(): Promise<string[]> {
   return (data || []).map((r: any) => r.slug)
 }
 
-export async function getRelatedMissions(
-  missionId: string,
-  limit = 3,
-  lang: LanguageCode = DEFAULT_LANGUAGE,
-): Promise<MissionCard[]> {
-  const { data, error } = await supabase
-    .from('missions')
-    .select(MISSION_CARD_SELECT)
-    .neq('id', missionId)
-    .order('launch_date', { ascending: false, nullsFirst: false })
-    .limit(limit)
-
-  if (error) return []
-  const cards = normalizeCards(data || [])
-  if (lang === DEFAULT_LANGUAGE || cards.length === 0) return cards
-
-  // Overlay translated names (tolerant — English on any failure).
-  const { data: tr } = await supabase
-    .from('mission_translations')
-    .select('mission_id, name')
-    .in('mission_id', cards.map(c => c.id))
-    .eq('language_code', lang)
-    .eq('is_published', true)
-  if (!tr) return cards
-  const names = new Map((tr as any[]).map(r => [r.mission_id, r.name]))
-  return cards.map(c => ({ ...c, name: names.get(c.id) || c.name }))
-}
-
 // ── Normalizers ───────────────────────────────────────────────
-
-function normalizeCards(rows: any[]): MissionCard[] {
-  return rows.map(row => ({
-    id:            row.id,
-    name:          row.name,
-    slug:          row.slug,
-    description:   row.description || '',
-    status:        row.status,
-    launchDate:    row.launch_date || null,
-    missionType:   row.mission_type,
-    featuredImage: row.featured_image || null,
-    destination:   row.destination || null,
-    agency:        row.space_agencies
-      ? { name: row.space_agencies.name, shortName: row.space_agencies.short_name }
-      : null,
-  }))
-}
 
 function normalizeFull(
   row: any,
@@ -258,6 +194,15 @@ function normalizeFull(
   translations: MissionTranslation[] = [],
   collaborators: MissionCollaborator[] = [],
 ): Mission {
+  const day = launchDay(row.launch_date)
+  const review = readReview(row.details?.review, day)
+  const state = reviewState(review)
+  const classification = effectiveClassification(row.details?.classification, {
+    status: row.status, missionType: row.mission_type, destination: row.destination || '',
+  })
+  // The editor maps in-development to a default stage. Readers should see
+  // the original, broader status until an editor has selected that stage.
+  if (!row.details?.classification?.status) classification.status = row.status
   const ag = row.space_agencies
   const t = lang !== DEFAULT_LANGUAGE ? translations.find(x => x.language_code === lang) || null : null
   const served: LanguageCode = t ? lang : DEFAULT_LANGUAGE
@@ -266,22 +211,25 @@ function normalizeFull(
     .filter((c): c is LanguageCode => isLanguageCode(c) && c !== DEFAULT_LANGUAGE)
   return {
     id:            row.id,
+    review, reviewState: state,
+    launchLabel:   scheduleLabel(review, day, row.status, state),
     name:          t?.name || row.name,
     slug:          row.slug,
     agencyId:      row.agency_id || '',
     description:   (t?.description ?? row.description) || '',
     status:        row.status,
-    launchDate:    row.launch_date || null,
+    launchDate:    day || null,
     missionType:   row.mission_type,
     featuredImage: row.featured_image || null,
     destination:   row.destination || null,
     featured:      row.featured || false,
-    timeline:      normalizeTimeline(row.timeline),
+    reports:       publicReports(row.details?.reports),
+    timeline:      normalizeTimeline(row.timeline).map(event => {
+      delete event.notes // Internal notes must never cross the public rendering boundary.
+      return event
+    }),
     identity:      identityFromDetails(row.details),
-    classification: effectiveClassification(
-      row.details?.classification,
-      { status: row.status, missionType: row.mission_type, destination: row.destination || '' },
-    ),
+    classification,
     collaborators,
     specifications: specificationsFromDetails(row.details),
     objectives:     objectivesFromDetails(row.details),

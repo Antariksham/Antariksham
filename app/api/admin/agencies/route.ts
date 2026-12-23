@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   getAdminAgencies,
@@ -52,6 +53,7 @@ export async function POST(request: NextRequest) {
 
     const result = await createAdminAgency(payload)
     if (!result) return NextResponse.json({ error: 'Failed to create agency.' }, { status: 500 })
+    revalidateTag('mission-catalogue')
     return NextResponse.json({ id: result.id }, { status: 201 })
   } catch (err) {
     if (err instanceof SlugConflictError) return NextResponse.json({ error: err.message }, { status: 409 })
@@ -77,6 +79,7 @@ export async function PATCH(request: NextRequest) {
 
     const ok = await updateAdminAgency(id, payload)
     if (!ok) return NextResponse.json({ error: 'Failed to update agency.' }, { status: 500 })
+    revalidateTag('mission-catalogue')
     return NextResponse.json({ success: true })
   } catch (err) {
     if (err instanceof SlugConflictError) return NextResponse.json({ error: err.message }, { status: 409 })
@@ -97,6 +100,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const ok = await deleteAdminAgency(id)
     if (!ok) return NextResponse.json({ error: 'Failed to delete agency.' }, { status: 500 })
+    revalidateTag('mission-catalogue')
     return NextResponse.json({ success: true })
   } catch (err) {
     // 409, not 500: the request was well-formed, the data just isn't ready for it.

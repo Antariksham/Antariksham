@@ -55,6 +55,11 @@
   /* Purple is folded into the accent — kept as a token for existing references */
   --purple:     #4f8ef7;
 
+  /* Mission photography uses a fixed dark scrim in both themes. */
+  --mission-night: 7, 10, 18;
+  --mission-light: 255, 255, 255;
+  --mission-blue: #94bcff;
+
   /* Lines */
   --border:     #2a2a3e;
   --border-hi:  #3a3a52;
@@ -2189,6 +2194,31 @@ textarea.cite-input { resize: vertical; font-family: var(--font-mono); }
 .an-card__head .an-card__title { margin: 0; }
 .an-card__meta { font-family: var(--font-mono); font-size: 12px; color: rgba(var(--ink), 0.55); white-space: nowrap; }
 .an-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+
+/* Mission acquisition in the admin analytics dashboard */
+.an-mission-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.an-mission-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.an-mission-charts .an-bars__row { grid-template-columns: minmax(0, 48%) 1fr auto; }
+.an-mission-charts .an-bars__label { white-space: normal; overflow-wrap: anywhere; }
+.an-mission-note { font: 14px/1.55 var(--font-sans); color: rgba(var(--ink), .72); margin: 12px 0 0; }
+.an-mission-scroll { overflow-x: auto; margin-top: 16px; }
+.an-mission-pages { width: 100%; border-collapse: collapse; font: 13px/1.6 var(--font-mono); color: var(--white); }
+.an-mission-pages :is(th,td) { padding: 10px 12px; text-align: right; white-space: nowrap; }
+.an-mission-pages th { font-weight: 400; }
+.an-mission-pages th:first-child { text-align: left; padding-left: 0; white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
+.an-mission-pages thead { color: rgba(var(--ink), .68); }
+.an-mission-pages tbody tr { border-top: 1px solid var(--border); }
+.an-mission-pages tbody tr:hover { background: var(--accent-dim); }
+
+@media (max-width: 660px) {
+  .an-custom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-custom .an-range, .an-custom__apply { grid-column: 1 / -1; }
+  .an-dash .an-range__btn { flex: 1; padding-inline: 8px; white-space: nowrap; }
+  .an-custom__field input { min-width: 0; }
+  .an-mission-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-mission-kpis .an-kpi { display: flex; flex-direction: column; justify-content: space-between; padding: 13px; }
+  .an-mission-kpis .an-kpi__label { font-size: 10px; letter-spacing: .05em; }
+}
 
 /* Line / area chart */
 .an-chart { position: relative; width: 100%; }

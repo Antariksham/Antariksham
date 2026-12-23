@@ -49,16 +49,25 @@ test('launchSuccessMeta', () => {
   assert.equal(LAUNCH_SUCCESS_OPTIONS.length, 4)
 })
 
-test('launchTargetTimestamp: prefers window start, else date + time', () => {
-  const l = emptyLaunch(); l.windowStart = '2030-01-01T12:00'
-  assert.equal(launchTargetTimestamp('2029-12-31', l), Date.parse('2030-01-01T12:00'))
+test('scheduled liftoff is independent of viewer timezone and window opening', () => {
+  const expected = Date.parse('2030-06-01T12:00:00Z')
+  for (const time of ['12:00 UTC', '12:00Z', '17:30 +05:30', '8:00 -04:00', '12:00 GMT']) {
+    const launch = { ...emptyLaunch(), time, windowStart: '2030-06-01T09:00' }
+    assert.equal(launchTargetTimestamp('2030-06-01', launch), expected, time)
+  }
+  assert.equal(launchTargetTimestamp('2030-06-02', { ...emptyLaunch(), time: '00:15:09 +05:30' }),
+    Date.parse('2030-06-01T18:45:09Z'))
+})
 
-  const l2 = emptyLaunch(); l2.time = '14:30'
-  assert.equal(launchTargetTimestamp('2030-06-01', l2), Date.parse('2030-06-01T14:30:00'))
-
-  const l3 = emptyLaunch()
-  assert.equal(launchTargetTimestamp('2030-06-01', l3), Date.parse('2030-06-01T00:00:00'))
-  assert.equal(launchTargetTimestamp('', emptyLaunch()), null)
+test('ambiguous or invalid schedules never produce countdowns', () => {
+  for (const time of ['', '14:30', '14:30 IST', '24:00 UTC', '14:60 UTC', '14:30 +15:00', '12:00 UTC TBD']) {
+    const launch = { ...emptyLaunch(), time, windowStart: '2030-06-01T09:00', countdown: true }
+    assert.equal(launchTargetTimestamp('2030-06-01', launch), null, time)
+    assert.ok(hasWarn(validateLaunch(launch, '2030-06-01'), 'time'))
+  }
+  for (const day of ['', '2030-02-29', '2030-13-01']) {
+    assert.equal(launchTargetTimestamp(day, { ...emptyLaunch(), time: '12:00 UTC' }), null)
+  }
 })
 
 test('validateLaunch: window end before start blocks', () => {

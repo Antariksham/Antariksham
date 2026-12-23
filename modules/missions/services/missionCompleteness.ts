@@ -3,8 +3,7 @@
  *
  * Pure, DOM-free, dependency-free — evaluates a mission against the checklist of
  * required + recommended fields and produces a live 0–100 completeness score.
- * Checks read snapshot fields directly (no runtime imports of the other pure
- * modules), so the TS-stripping test runner loads it cleanly.
+ * Shares review validation with the editor and the public page.
  *
  * Relationship to the save gate: completeness is INFORMATIONAL. Actual save
  * blocking stays with the per-feature `validate*` functions (invalid data —
@@ -13,13 +12,15 @@
  * not block saving — preserving backward compatibility with legacy missions
  * ("warnings allow saving; critical errors do not").
  */
+import { readReview, reviewState } from './missionReview.ts'
 import type {
   MissionIdentity, MissionClassification, MissionSpecifications,
-  MissionObjectives, MissionLaunch, MissionMedia, MissionTimeline,
+  MissionObjectives, MissionLaunch, MissionMedia, MissionTimeline, MissionReview,
 } from '@/types/mission'
 
 /** Everything needed to evaluate a mission's completeness (mirrors form state). */
 export interface MissionSnapshot {
+  review?: MissionReview
   name:           string
   slug:           string
   description:    string
@@ -95,9 +96,11 @@ export const CHECKLIST: CheckDef[] = [
   { key: 'destination',   label: 'Destination',         group: 'Classification', level: 'required',    check: s => s.classification.destinations.length > 0 },
   { key: 'agency',        label: 'Primary Agency',      group: 'Classification', level: 'required',    check: s => t(s.agencyId) },
   { key: 'launchVehicle', label: 'Launch Vehicle',      group: 'Specifications', level: 'required',    check: s => t(s.specifications.launchVehicle) || t(s.launch.rocket) },
-  { key: 'launchDate',    label: 'Launch Date',         group: 'Launch',         level: 'required',    check: s => t(s.launchDate) },
+  { key: 'launchDate',    label: 'Launch Schedule',     group: 'Launch',         level: 'required',    check: s => t(s.launchDate) || readReview(s.review, s.launchDate).schedule !== 'unspecified' },
   { key: 'heroImage',     label: 'Hero Image',          group: 'Media',          level: 'required',    check: s => t(s.media.hero.url) },
   { key: 'timeline',      label: 'Timeline',            group: 'Timeline',       level: 'required',    check: s => s.timeline.length > 0 },
+  { key: 'primarySource', label: 'Primary Source',      group: 'Review',         level: 'required',    check: s => readReview(s.review, s.launchDate).sources.some(source => source.primary) },
+  { key: 'review',        label: 'Current Review',      group: 'Review',         level: 'required',    check: s => reviewState(readReview(s.review, s.launchDate)) === 'reviewed' },
   // Recommended
   { key: 'acronym',       label: 'Acronym',             group: 'Identity',       level: 'recommended', check: s => t(s.identity.acronym) },
   { key: 'subtitle',      label: 'Subtitle',            group: 'Identity',       level: 'recommended', check: s => t(s.identity.subtitle) },

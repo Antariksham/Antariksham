@@ -5,6 +5,10 @@ import { useRouter }  from 'next/navigation'
 import { slugify }    from '@/lib/utils'
 import type { MissionTimeline, MissionIdentity, MissionClassification, MissionSpecifications, MissionObjectives, MissionLaunch, MissionMedia } from '@/types/mission'
 import type { AdminMissionFull, AgencyOption } from '@/modules/admin/services/adminMissions'
+import { MissionReportFields } from './MissionReportFields'
+import { validateReports } from '@/modules/missions/services/missionReports'
+import { MissionReviewFields } from './MissionReviewFields'
+import { emptyReview, invalidateReview, validateReview } from '@/modules/missions/services/missionReview'
 import { Save, Globe, AlertCircle, Info } from 'lucide-react'
 import { TranslationEditor } from '@/modules/admin/components/TranslationEditor'
 import { MissionClassificationFields, StatusSelect } from '@/modules/admin/components/MissionClassificationFields'
@@ -28,6 +32,8 @@ import {
 } from '@/modules/missions/services/missionValidation'
 
 interface FormState {
+  reports: AdminMissionFull['reports']
+  review: AdminMissionFull['review']
   name:             string
   slug:             string
   description:      string
@@ -53,6 +59,8 @@ export function MissionForm({ mode, mission, agencies }: Props) {
   const router = useRouter()
 
   const [form, setForm] = useState<FormState>({
+    reports:          mission?.reports || [],
+    review:           mission?.review || emptyReview(),
     name:             mission?.name          || '',
     slug:             mission?.slug          || '',
     description:      mission?.description   || '',
@@ -84,8 +92,10 @@ export function MissionForm({ mode, mission, agencies }: Props) {
       ...validateObjectives(form.objectives),
       ...validateLaunch(form.launch, form.launchDate),
       ...validateMedia(form.media),
+      ...validateReports(form.reports),
+      ...validateReview(form.review, form.launchDate),
     ],
-    [form.name, form.slug, form.description, form.identity, form.specifications, form.objectives, form.launch, form.launchDate, form.media],
+    [form.name, form.slug, form.description, form.identity, form.specifications, form.objectives, form.launch, form.launchDate, form.media, form.review, form.reports],
   )
   // Live completeness score + checklist (Feature 8) — informational; it does not
   // gate saving (that stays with the blocking errors above), so legacy/partial
@@ -96,7 +106,7 @@ export function MissionForm({ mode, mission, agencies }: Props) {
       launchDate: form.launchDate, agencyId: form.agencyId,
       identity: form.identity, classification: form.classification,
       specifications: form.specifications, objectives: form.objectives,
-      launch: form.launch, media: form.media, timeline: form.timeline,
+      review: form.review, launch: form.launch, media: form.media, timeline: form.timeline,
     }),
     [form],
   )
@@ -109,18 +119,21 @@ export function MissionForm({ mode, mission, agencies }: Props) {
     issueForField(issues, field) // present only when a URL is non-empty and invalid
 
   function handleNameChange(val: string) {
-    setForm(f => ({ ...f, name: val, slug: slugEdited ? f.slug : slugify(val) }))
+    setForm(f => ({ ...f, review: invalidateReview(f.review), name: val, slug: slugEdited ? f.slug : slugify(val) }))
     setError('')
   }
 
   function set<K extends keyof FormState>(key: K, val: FormState[K]) {
-    setForm(f => ({ ...f, [key]: val }))
+    setForm(f => {
+      const review = key === 'featured' || key === 'review' ? f.review : invalidateReview(f.review)
+      return { ...f, review, [key]: val }
+    })
     setError('')
   }
 
   // Update one enhanced-identity field.
   function setId<K extends keyof MissionIdentity>(key: K, val: string) {
-    setForm(f => ({ ...f, identity: { ...f.identity, [key]: val } }))
+    setForm(f => ({ ...f, review: invalidateReview(f.review), identity: { ...f.identity, [key]: val } }))
     setError('')
   }
 
@@ -394,6 +407,17 @@ export function MissionForm({ mode, mission, agencies }: Props) {
           onLaunchDateChange={d => set('launchDate', d)}
           pressKit={form.identity.pressKit}
         />
+
+        <GroupHeading hint="Add dated findings, publications and agency announcements. Each entry needs its own source.">
+          Research and updates
+        </GroupHeading>
+        <MissionReportFields value={form.reports} onChange={v => set('reports', v)} />
+
+        <GroupHeading hint="Cite the evidence for this mission. Leave review dates blank while research is in progress.">
+          Sources and editorial review
+        </GroupHeading>
+        <MissionReviewFields value={form.review} date={form.launchDate} countdown={form.launch.countdown}
+          onChange={review => set('review', review)} />
 
         <GroupHeading hint="The mission's science goals, beyond the primary objective. Drag list items to reorder.">
           Scientific Objectives

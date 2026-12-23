@@ -126,6 +126,9 @@ export interface MissionCollaborator {
  * read-only in the specifications UI.
  */
 export interface MissionSpecifications {
+  dimensions:          string
+  propulsion:          string
+  instrumentNotes:     Record<string, string>
   launchVehicle:       string
   spacecraftName:      string
   manufacturer:        string
@@ -233,6 +236,8 @@ export interface MissionMedia {
  * schema change or a backward-compat break.
  */
 export interface MissionDetails {
+  reports?: MissionReport[]
+  review?: MissionReview
   identity?:       MissionIdentity
   classification?: MissionClassification
   specifications?: MissionSpecifications
@@ -241,7 +246,19 @@ export interface MissionDetails {
   media?:          MissionMedia
 }
 
+export interface MissionReport {
+  kind: 'finding' | 'publication' | 'update'
+  title: string
+  date: string
+  summary: string
+  url: string
+}
+
 export interface Mission {
+  reports: MissionReport[]
+  review: MissionReview
+  reviewState: ReviewState
+  launchLabel: string
   id:            string
   name:          string
   slug:          string
@@ -307,10 +324,12 @@ export interface MissionTimeline {
   sourceUrl?:           string
   image?:               string
   videoUrl?:            string
+  waypoint?:            boolean
   notes?:               string
 }
 
 export interface MissionCard {
+  launchLabel?: string
   id:            string
   name:          string
   slug:          string
@@ -321,4 +340,13 @@ export interface MissionCard {
   featuredImage: string | null
   destination:   string | null
   description:   string
+}
+
+export type ReviewState = 'pending' | 'reviewed' | 'due'
+export interface MissionReview {
+  sources: { title: string; url: string; primary: boolean }[]
+  reviewedOn: string
+  nextReviewOn: string
+  schedule: 'unspecified' | 'confirmed' | 'estimated' | 'month' | 'year' | 'tbd'
+  target: string // YYYY or YYYY-MM only. Exact dates stay in missions.launch_date.
 }

@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { StatusBadge } from '@/modules/missions/components/MissionsPage'
-import { BODY_BY_ID } from '../services/solarSystemBodies'
+import { optionalMissionGuides } from '@/modules/missions/services/getMissionGuides'
+import { matchBodyForDestination } from '../services/bodyMissions'
+import { SOLAR_BODIES, BODY_BY_ID } from '../services/solarSystemBodies'
 import type { Topic } from '../services/topics'
 import type { TopicContent } from '../services/topicContent'
 import { SmartImage, CARD_IMAGE_SIZES, CARD_IMAGE_W, CARD_IMAGE_H } from '@/components/ui/SmartImage'
@@ -25,9 +27,11 @@ interface Props {
  * and every article / learn page / mission the site has about it. Server
  * component — all data arrives as props.
  */
-export function TopicHub({ topic, content }: Props) {
+export async function TopicHub({ topic, content }: Props) {
   const body = topic.bodyId ? BODY_BY_ID[topic.bodyId] : null
   const { articles, learn, missions, isEmpty } = content
+  const guide = body && missions.some(m => matchBodyForDestination(m.destination, SOLAR_BODIES) === body.id)
+    ? (await optionalMissionGuides()).find(g => g.kind === 'destination' && g.key === body.id) : null
 
   return (
     <div>
@@ -43,6 +47,12 @@ export function TopicHub({ topic, content }: Props) {
                 <span className="topic-tool-label">See {body.name} in the Solar System Explorer</span>
                 <span className="topic-tool-sub">{body.tagline}</span>
               </span>
+            </Link>
+          )}
+          {guide && (
+            <Link href={guide.path} className="topic-tool press">
+              <span className="topic-tool-dot" style={{ background: topic.color }} aria-hidden />
+              <span className="topic-tool-label">{guide.title} and frequently asked questions</span>
             </Link>
           )}
           {topic.links?.map(l => (
@@ -120,7 +130,7 @@ export function TopicHub({ topic, content }: Props) {
                   {m.description && <p className="card-excerpt">{m.description}</p>}
                   <div className="card-meta" style={{ justifyContent: 'space-between' }}>
                     <StatusBadge status={m.status} />
-                    {m.launchDate && <span>{fmtDate(m.launchDate)}</span>}
+                    {m.launchDate && ['active', 'completed'].includes(m.status) && <span>{fmtDate(m.launchDate)}</span>}
                   </div>
                 </div>
               </Link>

@@ -14,7 +14,7 @@
  * `app/opengraph-image.tsx`'s gradient are the only places they are repeated.
  */
 
-const COLOR = {
+export const COLOR = {
   ground:  '#0a0a0f',   // --black  (dark)
   lift:    '#12121c',   // gradient top, a touch above --black
   ink:     '#ffffff',   // --white  (dark)
@@ -37,7 +37,7 @@ const mark = (fill: string) => `data:image/svg+xml,${encodeURIComponent(
 </svg>`,
 )}`
 
-const MARK_INK = mark(COLOR.ink)
+export const MARK_INK = mark(COLOR.ink)
 
 /**
  * Headline size, stepped down as the headline gets longer.

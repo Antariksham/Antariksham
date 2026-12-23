@@ -184,6 +184,10 @@ export function MissionTimelineBuilder({ value, onChange }: Props) {
                       <Field label="Video URL (optional)"><TInput value={event.videoUrl || ''} onChange={v => patch(i, { videoUrl: v })} placeholder="https://…" /></Field>
                     </Row2>
 
+                    <label style={{ fontSize: 14 }}>
+                      <input type="checkbox" checked={!!event.waypoint} onChange={e => patch(i, { waypoint: e.target.checked })} />
+                      {' '}Show as an intermediate stage in the journey diagram. Use timeline order and include a location and source.
+                    </label>
                     <Field label="Notes">
                       <TTextarea rows={2} value={event.notes || ''} onChange={v => patch(i, { notes: v })} placeholder="Internal notes (not shown publicly)" />
                     </Field>

@@ -46,7 +46,7 @@ export default function PrivacyPage() {
         </h1>
 
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'rgba(var(--ink),0.55)', letterSpacing: '0.08em', marginBottom: '36px' }}>
-          Last updated: June 2026
+          Last updated December 2026
         </p>
 
         <p style={{ ...prose, fontSize: '19px', color: 'rgba(var(--ink),0.85)', marginBottom: '36px' }}>
@@ -61,6 +61,9 @@ export default function PrivacyPage() {
         </p>
         <p style={prose}>
           <strong style={{ color: 'rgba(var(--ink),0.9)', fontWeight: 600 }}>Article view counts.</strong> We count page views per article to understand which content is most useful. This count is anonymous — we do not track which individual visited which article.
+        </p>
+        <p style={prose}>
+          <strong>Mission analytics.</strong> We count mission page views and actions such as opening comparisons, following links and sharing. Each event records the public page path, time, broad traffic source and action. These records exclude visitor identifiers, IP addresses, full referring URLs and search terms. Mission analytics uses no cookies and respects Do Not Track and Global Privacy Control.
         </p>
         <p style={prose}>
           <strong style={{ color: 'rgba(var(--ink),0.9)', fontWeight: 600 }}>Contact enquiries.</strong> If you contact us via email, we retain your message and email address solely to respond to your enquiry. We do not add you to any mailing list without your explicit consent.
@@ -102,7 +105,7 @@ export default function PrivacyPage() {
 
         <h2 style={h2}>Changes to This Policy</h2>
         <p style={prose}>
-          If we make material changes to this policy — for example, if we introduce user accounts or analytics — we will update this page with a new date and a summary of what changed. We will not reduce your privacy rights without clear notice.
+          If we make material changes to this policy, we will update this page with a new date and a summary of what changed. We will not reduce your privacy rights without clear notice.
         </p>
 
         <hr style={divider} />

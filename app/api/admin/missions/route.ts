@@ -1,3 +1,6 @@
+import { parseReports, validateReports } from '@/modules/missions/services/missionReports'
+import { revalidateTag } from 'next/cache'
+import { emptyReview, parseReview, validateReview } from '@/modules/missions/services/missionReview'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   createAdminMission,
@@ -45,6 +48,8 @@ function validateAll(payload: MissionPayload) {
     ...validateTimeline(payload.timeline),
     ...validateLaunch(payload.launch, payload.launchDate || ''),
     ...validateMedia(payload.media),
+    ...validateReports(payload.reports),
+    ...validateReview(payload.review, payload.launchDate || ''),
   ]
 }
 
@@ -59,7 +64,12 @@ const TYPES: MissionType[] = [
 export async function POST(request: NextRequest) {
   if (!(await getAdminUser())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const payload = buildPayload(await request.json())
+    const body = await request.json()
+    const review = body.review === undefined ? emptyReview() : parseReview(body.review)
+    if (!review) return NextResponse.json({ error: 'Invalid mission review or source list.' }, { status: 400 })
+    const reports = parseReports(body.reports === undefined ? [] : body.reports)
+    if (!reports) return NextResponse.json({ error: 'Invalid mission reports.' }, { status: 400 })
+    const payload = buildPayload(body, review, reports)
     const issues  = validateAll(payload)
     if (hasBlockingErrors(issues))
       return NextResponse.json({ error: errorsOnly(issues)[0].message, issues }, { status: 400 })
@@ -67,6 +77,7 @@ export async function POST(request: NextRequest) {
     const result = await createAdminMission(payload)
     if (!result) return NextResponse.json({ error: 'Failed to create mission' }, { status: 500 })
 
+    revalidateTag('mission-catalogue')
     const warnings = await collectWarnings(payload, issues, undefined)
     return NextResponse.json({ id: result.id, warnings }, { status: 201 })
   } catch (err) {
@@ -82,7 +93,13 @@ export async function PATCH(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
   try {
-    const payload = buildPayload(await request.json())
+    const body = await request.json()
+    if (body.review === undefined || body.reports === undefined) return NextResponse.json({ error: 'Reload the editor to include review and report data.' }, { status: 409 })
+    const review = parseReview(body.review)
+    if (!review) return NextResponse.json({ error: 'Invalid mission review or source list.' }, { status: 400 })
+    const reports = parseReports(body.reports)
+    if (!reports) return NextResponse.json({ error: 'Invalid mission reports.' }, { status: 400 })
+    const payload = buildPayload(body, review, reports)
     const issues  = validateAll(payload)
     if (hasBlockingErrors(issues))
       return NextResponse.json({ error: errorsOnly(issues)[0].message, issues }, { status: 400 })
@@ -90,6 +107,7 @@ export async function PATCH(request: NextRequest) {
     const ok = await updateAdminMission(id, payload)
     if (!ok) return NextResponse.json({ error: 'Failed to update mission' }, { status: 500 })
 
+    revalidateTag('mission-catalogue')
     const warnings = await collectWarnings(payload, issues, id)
     return NextResponse.json({ success: true, warnings })
   } catch (err) {
@@ -107,6 +125,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const ok = await deleteAdminMission(id)
     if (!ok) return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
+    revalidateTag('mission-catalogue')
     return NextResponse.json({ success: true })
   } catch (err) {
     if (err instanceof SlugConflictError) return NextResponse.json({ error: err.message }, { status: 409 })
@@ -117,7 +136,7 @@ export async function DELETE(request: NextRequest) {
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function buildPayload(body: any): MissionPayload {
+function buildPayload(body: any, review: MissionPayload['review'], reports: MissionPayload['reports']): MissionPayload {
   const name = String(body.name || '').trim()
 
   // Advanced timeline (Feature 5) — normalise each event (adds ids, syncs
@@ -134,7 +153,7 @@ function buildPayload(body: any): MissionPayload {
   identity.pressKit  = coerceUrl(identity.pressKit)
 
   return {
-    name,
+    name, review, reports,
     slug:          String(body.slug || slugify(name)).trim(),
     description:   String(body.description || '').trim(),
     agencyId:      body.agencyId      ? String(body.agencyId).trim()      : null,
