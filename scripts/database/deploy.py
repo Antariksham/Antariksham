@@ -10,9 +10,9 @@ import psycopg
 
 CATALOG = Path(__file__).with_name("catalog.sql").read_text()
 DIRECTORY = Path("supabase/changes")
-# The Linux psycopg-binary wheel bundles OpenSSL with build-time trust paths.
-# Use the CA bundle installed on the Ubuntu runner for certificate validation.
-CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
+# Supabase's database CAs are separate from the public web trust store.
+# The production roots and their provenance are documented in docs/database-deploy.md.
+CA_BUNDLE = Path(__file__).resolve().with_name("supabase-production-ca.crt")
 NAME = r"[a-z][a-z0-9_]{0,62}"
 TYPE = r"(?:text|boolean|integer|bigint|uuid|jsonb|date|timestamptz|numeric)"
 FILE = r"([0-9]{14})_[a-z][a-z0-9_]*\.sql"
@@ -174,8 +174,12 @@ def connection_hint(error):
         return "Pooler account unknown. Check the project reference and Session pooler host together."
     if error.sqlstate == "28P01" or "password authentication failed" in message:
         return "Authentication failed. Check the raw database password in SUPABASE_DB_PASSWORD."
+    if "does not match host name" in message or "hostname mismatch" in message:
+        return "TLS hostname mismatch. Compare SUPABASE_POOLER_HOST with Connect → Session pooler."
+    if "certificate has expired" in message or "certificate is not yet valid" in message:
+        return "TLS certificate date error. Check the runner clock and Supabase certificate validity."
     if "certificate" in message or "root cert" in message:
-        return "TLS certificate validation failed. Check the Session pooler hostname and runner CA bundle."
+        return "TLS certificate validation failed. Check the Supabase production CA bundle and pooler chain."
     if "ssl error" in message or "tls handshake" in message:
         return "TLS handshake failed. Check the pooler and the runner's TLS configuration."
     if "could not translate host" in message or "resolve host" in message or "name resolution" in message:
@@ -189,7 +193,7 @@ def connection_hint(error):
 
 def connect_pooler(host, ref, password):
     require(password, "Missing SUPABASE_DB_PASSWORD in supabase-production")
-    require(CA_BUNDLE.is_file(), "Ubuntu CA bundle missing. Check the runner's ca-certificates package.")
+    require(CA_BUNDLE.is_file(), "Supabase CA bundle missing. Check scripts/database/supabase-production-ca.crt.")
     try:
         return psycopg.connect(host=host, port=5432, user=f"postgres.{ref}", dbname="postgres",
                                password=password, connect_timeout=10,

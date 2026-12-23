@@ -76,10 +76,25 @@ app releases so code still runs if the migration is delayed or blocked.
 
 ### When inspect cannot connect
 
-The Ubuntu runner passes `/etc/ssl/certs/ca-certificates.crt` to libpq with
-`sslmode=verify-full`. The OpenSSL library bundled with the pinned Linux wheel
-can otherwise look for certificates in a build directory. Keep certificate
-and hostname verification enabled.
+The runner verifies the pooler's certificate chain and hostname with
+`sslmode=verify-full` and [Supabase's production database roots](../scripts/database/supabase-production-ca.crt).
+The operating system's web trust store may lack these roots. The bundle is
+local to this database connection. It contains public certificates only.
+See [Supabase's SSL guide](https://supabase.com/docs/guides/platform/ssl-enforcement).
+
+The two PEM certificates come from the official Supabase CLI at commit
+[`a1ee20f`](https://github.com/supabase/cli/blob/a1ee20f250a0794553ee520e1ca3459dd56e6584/apps/cli/src/command-internal/supabase-tls.ts).
+
+| Production certificate | Expiration (UTC) |
+| --- | --- |
+| [prod-ca-2021](https://github.com/supabase/cli/blob/a1ee20f250a0794553ee520e1ca3459dd56e6584/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts) | 26 April 2031 |
+| [prod-ca-2025](https://github.com/supabase/cli/blob/a1ee20f250a0794553ee520e1ca3459dd56e6584/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2025.ts) | 1 September 2035 |
+
+Both have the same subject name. For a CA rotation, check the new fingerprint
+against the official production certificate from Supabase, update the bundle
+and the DER fingerprints in `scripts/database/test_deploy.py` together, and
+review the change before use. Keep staging roots out of this bundle. Never
+disable verification or trust a certificate copied from a failed connection.
 
 Connection errors use fixed messages to keep server details and credentials
 out of public logs. Check the reported category before retrying.
@@ -89,7 +104,9 @@ out of public logs. Check the reported category before retrying.
 | Pooler account unknown | Copy the host and project reference from the same Supabase **Connect → Session pooler** entry. Use only the hostname, without a scheme or port. |
 | Authentication failed | Check the raw database password in the `supabase-production` environment secret. |
 | DNS, network or timeout | Check the hostname, project availability and the runner's permitted access to port 5432. |
-| CA bundle or TLS | Check the runner's CA package, hostname and certificate chain. |
+| TLS hostname mismatch | Copy the exact Session pooler hostname from the project's Connect panel. |
+| CA bundle or certificate validation | Check the project CA under Database settings → SSL Configuration against the production roots above. |
+| TLS certificate date error | Check the runner's UTC clock and the certificate validity period. |
 | Other connection failure | Check private Supabase pooler and Postgres logs at the job's UTC timestamp. |
 
 An inspection that fails to connect has not checked the baseline. Leave an
