@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     const rows = await writeAdminGuide(input, admin.id)
     if (['import', 'publish', 'unpublish'].includes(input.action)) {
       revalidateTag('mission-guides')
+      revalidatePath('/')
       revalidatePath('/sitemap.xml')
       revalidatePath('/explore/topics/[slug]', 'page')
     }

@@ -10,7 +10,7 @@ const labels = { agency: 'Lead agency', destination: 'Destination', type: 'Missi
 const icons = { grid: LayoutGrid, list: List, timeline: ListOrdered }
 const advanced = FILTERS.filter(key => key !== 'destination')
 
-export function ShareLink({ comparison = false }: { comparison?: boolean }) {
+export function ShareLink({ comparison }: { comparison?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle')
   useEffect(() => {
     if (state !== 'copied') return
@@ -18,8 +18,9 @@ export function ShareLink({ comparison = false }: { comparison?: boolean }) {
     return () => clearTimeout(timer)
   }, [state])
   function shareUrl() {
+    if (comparison) return new URL(comparison, window.location.origin).href
     const url = new URL(window.location.href)
-    url.hash = comparison ? '' : 'explorer'
+    url.hash = 'explorer'
     return url.href
   }
   const copy = async () => {

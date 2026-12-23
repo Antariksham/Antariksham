@@ -19,7 +19,8 @@
 }
 .top { min-height: 68px; justify-content: space-between; flex-wrap: wrap; padding-block: 12px; }
 .top a { color: var(--dim); font-size: .88rem; font-weight: 560; }
-.top > div { margin-bottom: 0 !important; }
+.tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.tools > div { margin-bottom: 0 !important; }
 .hero {
   background: rgb(var(--mission-night)); color: rgb(var(--mission-light));
   border-radius: 18px; border: 1px solid var(--border); overflow: hidden;

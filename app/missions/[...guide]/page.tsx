@@ -4,11 +4,13 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react'
 import { siteConfig } from '@/config/site'
 import { buildPageMetadata } from '@/modules/seo/pageMetadata'
-import { ogCardPath } from '@/modules/seo/socialMeta'
+import { cardPath, guideLabels } from '@/modules/missions/services/missionShare'
+import { GUIDE_FEED_PATH, GUIDE_FEED_TYPE } from '@/modules/missions/services/guideFeed'
 import { buildBreadcrumbs, faqSchema } from '@/modules/seo/jsonLd'
 import { getMissionGuides } from '@/modules/missions/services/getMissionGuides'
 import { guideLinks } from '@/modules/missions/services/missionGuides'
 import { GuideLinks, Questions } from '@/modules/missions/components/GuideLinks'
+import { MissionShare } from '@/modules/missions/components/MissionShare'
 import { MissionImage } from '@/modules/missions/components/MissionControl'
 import { ComparisonTable } from '@/modules/missions/components/ComparisonTable'
 import { statusMeta, typeLabel } from '@/modules/missions/services/missionClassification'
@@ -18,7 +20,6 @@ import css from '@/modules/missions/components/Guide.module.css'
 export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ guide: string[] }> }
-const labels = { agency: 'Agency guide', destination: 'Destination guide', compare: 'Mission comparison', upcoming: 'Launch guide' }
 
 async function resolveGuide({ params }: Props) {
   const { guide } = await params
@@ -31,11 +32,12 @@ async function resolveGuide({ params }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { page } = await resolveGuide(props)
-  return buildPageMetadata({
+  const metadata = buildPageMetadata({
     path: page.path, title: page.seoTitle || page.title,
     description: page.seoDescription || page.intro, noindex: !page.indexable,
-    fallbackImagePath: ogCardPath({ title: page.title, eyebrow: labels[page.kind], footer: page.focus }),
+    fallbackImagePath: cardPath(page.path),
   })
+  return { ...metadata, alternates: { ...metadata.alternates, types: { [GUIDE_FEED_TYPE]: GUIDE_FEED_PATH } } }
 }
 
 export default async function MissionGuidePage(props: Props) {
@@ -63,13 +65,16 @@ export default async function MissionGuidePage(props: Props) {
   return (
     <article className={'container ' + css.page}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
-      <Link className={css.back} href="/missions"><ArrowLeft size={16} /> Mission Control</Link>
+      <div className={css.tools}>
+        <Link className={css.back} href="/missions"><ArrowLeft size={16} /> Mission Control</Link>
+        <MissionShare label="Share guide" title={page.title} path={page.path} />
+      </div>
       <header className={css.hero}>
         <div className={css.visual}>
           <MissionImage hero mission={{ missionType: cover.missionType, featuredImage: cover.featuredImage }} />
         </div>
         <div>
-          <small>{labels[kind]}</small>
+          <small>{guideLabels[kind]}</small>
           <h1>{title}</h1>
           <p>{page.intro}</p>
           <a href="#missions">{kind === 'compare' ? 'Compare side by side' : 'View missions'} <ArrowRight size={17} /></a>

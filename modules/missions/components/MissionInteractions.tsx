@@ -43,7 +43,7 @@ export function SectionNav({ links }: { links: { id: string; label: string }[] }
     return () => clearTimeout(timer)
   }, [copy])
   const share = async () => {
-    const url = new URL(window.location.href)
+    const url = new URL(window.location.pathname, window.location.origin)
     url.hash = active
     try {
       await navigator.clipboard.writeText(url.href)
@@ -56,7 +56,7 @@ export function SectionNav({ links }: { links: { id: string; label: string }[] }
       {copy && copy !== 'copied'
         ? <input aria-label="Section link" autoFocus readOnly value={copy} onFocus={e => e.target.select()} onBlur={() => setCopy('')} />
         : <button onClick={share} aria-label={copy ? 'Copied' : 'Copy section link'} title="Copy section link" aria-live="polite">
-          {copy ? <Check size={17} /> : <Copy size={16} />}<span>{copy ? 'Copied' : 'Share'}</span>
+          {copy ? <Check size={17} /> : <Copy size={16} />}<span>{copy ? 'Copied' : 'Copy section'}</span>
         </button>}
     </nav>
   )

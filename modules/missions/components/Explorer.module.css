@@ -127,7 +127,7 @@
 .dialog::backdrop { background: rgba(var(--mission-night),.76); backdrop-filter: blur(6px); }
 .dialogHead { padding: 16px 22px; gap: 16px; }
 .dialogHead h2 { margin-right: auto; font-size: 1.32rem; }
-.dialogHead button:last-child { width: 38px; height: 38px; background: var(--raised); border-radius: 50%; }
+.dialogHead > button:last-child { width: 38px; height: 38px; background: var(--raised); border-radius: 50%; }
 .tableWrap { overflow: auto; max-height: 70dvh; }
 .tableWrap table { width: 100%; border-spacing: 0; border-collapse: separate; font-size: .9rem; text-align: left; }
 .tableWrap th, .tableWrap td { padding: 15px 18px; min-width: 190px; vertical-align: top; border-top: 1px solid var(--border); }
@@ -159,7 +159,8 @@
   .tableWrap svg { display: none; }
   .dialogHead { flex-wrap: wrap; gap: 8px; padding: 12px; }
   .dialogHead h2 { font-size: 1.05rem; }
-  .dialogHead .link { order: 3; }
+  .dialogHead .link, .dialogHead > button[aria-haspopup="dialog"] { order: 3; }
+  .dialogHead h2 { flex-basis: calc(100% - 50px); }
 }
 @media (max-width: 520px) {
   .heading h2 { font-size: 1.22rem; }

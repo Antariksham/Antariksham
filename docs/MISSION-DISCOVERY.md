@@ -73,6 +73,37 @@ yearly schedule summaries still derive from mission data. A publish,
 withdrawal or import invalidates the public guide cache, Explore topic pages
 and sitemap. Website updates do not guarantee immediate search engine updates.
 
+## Sharing and distribution
+
+- Use **Share** on a mission, guide or open comparison. Readers can copy
+  the clean public link, use a supported device share menu or open a share
+  composer. No message is posted automatically. Section links and filtered
+  explorer links remain available separately.
+- Select **Landscape** for a 1200 × 630 PNG or **Story** for a 1080 × 1920 PNG.
+  The download reuses the displayed image. The locally generated QR code
+  points to the public site, including when the image is generated in a preview
+  environment. Test the linked page after deployment before distributing it.
+- The `/og/mission` handler resolves catalogue records, published guides or
+  the exact comparison selection. It never accepts an arbitrary headline,
+  remote image or QR destination. Cards show an original orbital illustration
+  and omit schedule fields. The Latin-only image font uses the English
+  catalogue name for Hindi profiles. The QR code and sharing links still
+  open the published Hindi edition. A missing translation uses the English
+  canonical.
+- The comparison link keeps the order of two to four selected missions,
+  omits unrelated filters and opens the comparison. Its social preview names
+  the selected missions. Its canonical remains `/missions` with `noindex`.
+- Publish a guide with the featured checkbox enabled to make it eligible
+  for the homepage. The homepage shows at most three featured, indexable
+  guides in path order. It hides the section when there are none.
+- The directory links to `/missions/feed.xml`. The directory and guide pages
+  advertise the feed for RSS readers. Items use stable URLs, the published
+  introduction and the publication time. The latest 30 indexable editorial
+  guides are included. Generated years stay out of the feed and homepage.
+- Editing a draft leaves the live entries unchanged. Publishing or withdrawing
+  updates the feed and homepage. Readers and social platforms may retain
+  downloaded copies or cache older previews.
+
 ## Indexing rules
 
 - Edit agency, destination and comparison copy in the guide library. Check
@@ -103,7 +134,10 @@ and sitemap. Website updates do not guarantee immediate search engine updates.
    `/missions#guides` appear once in the sitemap when eligible.
 2. Inspect the rendered HTML, canonical and 1200 × 630 share image for each
    guide. Verify the mission links and question text against the JSON-LD.
-3. After the owner merges and deploys, inspect representative guide URLs in
+3. Check the feed XML and test a guide publish and withdrawal in a disposable
+   environment. Scan a downloaded image, check the device sharing fallback
+   and use Escape inside a comparison to verify focus returns to the trigger.
+4. After the owner merges and deploys, inspect representative guide URLs in
    Search Console and check the sitemap for crawl errors. Compare subsequent
    28-day periods for impressions, clicks, click-through rate and the queries
    leading to each guide. Review the evidence before adding more pages.

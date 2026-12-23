@@ -14,7 +14,8 @@
   align-items: center;
   gap: 10px;
 }
-.back { width: fit-content; font-size: .92rem; color: var(--dim); margin-bottom: 24px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
+.back { width: fit-content; font-size: .92rem; color: var(--dim); }
 .back:hover, .focus a:hover { text-decoration: underline; text-underline-offset: .22em; }
 .page :focus-visible, .links a:focus-visible, .faq summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .hero {
@@ -67,6 +68,9 @@
 .faq summary:hover, .faq details[open] summary { color: var(--accent); }
 .faq details p { padding: 0 0 22px; }
 .links { margin: 38px 0; overflow-wrap: anywhere; }
+.links > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.links > header h2 { margin: 0; }
+.links a.feed { font-size: .9rem; padding: 9px 14px; border-radius: 25px; color: var(--dim); }
 .featured { display: block; color: var(--accent); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
 .links > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 12px; margin-top: 22px; }
 .links a { border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); font-weight: 570; font-size: .93rem; padding: 18px; line-height: 1.45; }

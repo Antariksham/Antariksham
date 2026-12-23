@@ -8,7 +8,7 @@ import type { FaqEntry } from '../../seo/jsonLd'
 
 type Entry = ReturnType<typeof indexMission>
 export type GuideLink = { path: string; title: string; kind: GuideCopy['kind']; featured?: boolean }
-export type Guide = GuideCopy & { path: string; cards: ExplorerCard[]; indexable: boolean }
+export type Guide = GuideCopy & { path: string; cards: ExplorerCard[]; indexable: boolean; publishedAt?: string }
 
 export function guidePath(copy: GuideCopy) {
   if (copy.kind === 'upcoming') return '/missions/upcoming' + (copy.year ? '/' + copy.year : '')

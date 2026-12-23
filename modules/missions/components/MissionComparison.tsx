@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 import { Check, Columns2, Plus, X } from 'lucide-react'
 import { ComparisonTable } from './ComparisonTable'
 import { MAX_COMPARE, type ExplorerCard } from '../services/explorerQuery'
+import { comparisonDetails } from '../services/missionShare'
+import { MissionShare } from './MissionShare'
 import { ShareLink } from './ExplorerToolbar'
 import css from './Explorer.module.css'
 
@@ -42,6 +44,7 @@ export function MissionComparison({ selected, open, setOpen, toggle, clear }: {
     }
   }, [open])
   if (!selected.length) return null
+  const share = comparisonDetails(selected)
   return (
     <>
       <aside className={css.tray} aria-label="Comparison selections">
@@ -61,7 +64,8 @@ export function MissionComparison({ selected, open, setOpen, toggle, clear }: {
         onCancel={event => { event.preventDefault(); setOpen(false) }}>
         <div className={css.dialogHead}>
           <h2 id="compare-title">Compare missions</h2>
-          <ShareLink comparison />
+          <ShareLink comparison={share.path} />
+          <MissionShare label="Share comparison" {...share} />
           <button aria-label="Close comparison" onClick={() => setOpen(false)}><X size={21} /></button>
         </div>
         <ComparisonTable selected={selected} />

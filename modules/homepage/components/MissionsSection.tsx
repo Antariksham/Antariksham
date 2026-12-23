@@ -1,4 +1,8 @@
 import Link from 'next/link'
+import { GuideLinks } from '@/modules/missions/components/GuideLinks'
+import { optionalMissionGuides } from '@/modules/missions/services/getMissionGuides'
+import { featuredGuides } from '@/modules/missions/services/guideFeed'
+import { guideLinks } from '@/modules/missions/services/missionGuides'
 import type { MissionCard } from '@/types/mission'
 import { SmartImage, CARD_IMAGE_SIZES, CARD_IMAGE_W, CARD_IMAGE_H } from '@/components/ui/SmartImage'
 
@@ -18,7 +22,8 @@ const TYPE_LABEL: Record<string, string> = {
 
 interface Props { missions: MissionCard[] | null }
 
-export function MissionsSection({ missions }: Props) {
+export async function MissionsSection({ missions }: Props) {
+  const guides = featuredGuides(await optionalMissionGuides())
   return (
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="section-head">
@@ -66,6 +71,7 @@ export function MissionsSection({ missions }: Props) {
           })}
         </div>
       )}
+      <GuideLinks links={guideLinks(guides)} home />
     </section>
   )
 }

@@ -18,6 +18,7 @@ import { preciseLaunch, REVIEW_LABELS } from '../services/missionReview'
 import { externalUrl, REPORT_KINDS } from '../services/missionReports'
 import { displayTimeline, journeyStops, missionClock } from '../services/missionDetail'
 import type { SpecTextKey } from '../services/missionSpecifications'
+import { MissionShare } from './MissionShare'
 import { MissionImage } from './MissionControl'
 import { MissionReviewPanel } from './MissionReviewPanel'
 import { Asset, Attribution, FlightClock, MissionGallery, MissionJourney, SectionNav } from './MissionInteractions'
@@ -276,7 +277,10 @@ export function MissionSlugPage({ mission: m, related, articles = [], guides = [
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <div className={css.top}>
         <Link href="/missions#explorer"><ArrowLeft size={16} /> Mission explorer</Link>
-        <LanguageToggle current={m.language} available={m.availableLanguages} hrefFor={c => sectionHref('missions', m.slug, c)} />
+        <div className={css.tools}>
+          <LanguageToggle current={m.language} available={m.availableLanguages} hrefFor={c => sectionHref('missions', m.slug, c)} />
+          <MissionShare label="Share mission" title={m.name} path={sectionHref('missions', m.slug, m.language)} />
+        </div>
       </div>
       <header className={css.hero}>
         <div className={css.visual}>

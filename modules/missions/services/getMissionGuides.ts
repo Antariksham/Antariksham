@@ -5,15 +5,15 @@ import { getMissionCatalogue } from './getMissionCatalogue'
 import { parseGuide, type GuideCopy } from './guideContent'
 import { buildGuides, guidePath } from './missionGuides'
 
-// The table is private. Only these two columns may enter the public cache.
+// The table is private. Only these three columns may enter the public cache.
 // Never fall back to seed data, even if every guide has been unpublished.
 const publishedCopies = unstable_cache(async () => {
   const db = supabaseAdmin()
-  const guides: GuideCopy[] = []
+  const guides: (GuideCopy & { publishedAt: string })[] = []
   let start = 0
   for (;;) {
     const { data, error, count } = await db.from('mission_guides')
-      .select('path,published', { count: 'exact' }).not('published', 'is', null)
+      .select('path,published,published_at', { count: 'exact' }).not('published', 'is', null)
       .order('path').range(start, start + 99)
     // During the release window the table may not exist in PostgREST yet.
     if (error?.code === 'PGRST205' || error?.code === '42P01') return []
@@ -21,7 +21,7 @@ const publishedCopies = unstable_cache(async () => {
     for (const row of data) {
       try {
         const copy = parseGuide(row.published)
-        if (guidePath(copy) === row.path) guides.push(copy)
+        if (guidePath(copy) === row.path && row.published_at) guides.push({ ...copy, publishedAt: row.published_at })
       } catch {
         console.warn('Skipping invalid published mission guide')
       }
@@ -31,7 +31,7 @@ const publishedCopies = unstable_cache(async () => {
     if (!data.length || start > count) throw new Error('Incomplete mission guide list')
   }
   return guides
-}, ['published-mission-guides'], { revalidate: 120, tags: ['mission-guides'] })
+}, ['published-mission-guides-v2'], { revalidate: 120, tags: ['mission-guides'] })
 
 // Share one snapshot for metadata, the rendered page and related links.
 export const getMissionGuides = cache(async () => {

@@ -178,7 +178,7 @@ export function MissionGuideEditor({ initial, options, onChange, onClose }: Prop
           <label>Search title<input maxLength={100} value={draft.seoTitle || ''} onChange={e => edit({ seoTitle: e.target.value })} /></label>
           <label>Search description<textarea aria-label="Search description" rows={3} maxLength={240} value={draft.seoDescription || ''} onChange={e => edit({ seoDescription: e.target.value })} /></label>
           <label className={css.check}><input type="checkbox" checked={!!draft.featured} onChange={e => edit({ featured: e.target.checked })} />
-            Feature this guide first in related lists</label>
+            Feature in related lists and on the homepage (up to three guides)</label>
         </section>
       </fieldset>}
       <aside className={css.publish}>

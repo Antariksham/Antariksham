@@ -42,6 +42,13 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+Mission profiles, published guides and two-to-four-mission comparisons
+support sharing links and downloading landscape and story PNGs. The
+`/og/mission` renderer accepts only public mission paths, uses local artwork
+and builds the QR destination from the configured site URL. The guide feed
+at `/missions/feed.xml` and featured links on the homepage use the published
+guide snapshots. See [distribution details](docs/MISSION-DISCOVERY.md#sharing-and-distribution).
+
 The guide library at `/admin/mission-guides` supports new subjects, FAQ
 editing, featured comparisons, search overrides and draft review. A private
 `mission_guides` table stores the current draft and published snapshot under
@@ -2186,7 +2193,9 @@ Verify the guarded database deployment, then use **Import and publish** in
 the guide library for the original eight pages. See the
 [release instructions](docs/MISSION-DISCOVERY.md#guide-publishing-and-first-release).
 
-After deployment, check mission discovery in Search Console. Compare
+After the first guide import, verify the RSS feed, feature the desired guides
+and check social previews on deployed URLs. After deployment, check mission
+discovery in Search Console. Compare
 impressions, clicks and search queries for guide and mission URLs separately.
 
 Review older mission records against primary sources. Add cited milestones,
