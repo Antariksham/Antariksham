@@ -42,8 +42,9 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
-The Supabase runner uses Ubuntu's CA bundle explicitly and verifies the
-pooler hostname. Connection failures report a fixed diagnostic category.
+The migration runner trusts the Supabase CLI's two production database
+roots and verifies the pooler hostname. Tests check each certificate's
+fingerprint. Connection failures report a fixed diagnostic category.
 Inspection distinguishes a first-time fingerprint from a successful match.
 See [database recovery](docs/database-deploy.md#when-inspect-cannot-connect).
 
@@ -2207,7 +2208,7 @@ the equity is real and dropping it is a permanent loss.
 
 ## 10. Remaining work / roadmap
 
-After merging the runner fix, start a fresh **inspect** on `main`. Verify the
+After merging the Supabase CA update, start a fresh **inspect** on `main`. Verify the
 baseline and pending files before a manual **deploy**. Confirm zero pending
 files and deployment of both `mission_guides` and `mission_events`, then use
 **Import and publish** in the guide library for the original eight pages.

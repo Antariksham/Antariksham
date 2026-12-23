@@ -1,5 +1,7 @@
 """Integration tests against a throwaway local PostgreSQL instance only."""
+import hashlib
 import os
+import re
 import ssl
 import tempfile
 import unittest
@@ -13,10 +15,22 @@ from deploy import CA_BUNDLE, changes, compile_change, connect_pooler, run
 
 
 class PoolerConnection(unittest.TestCase):
+    def test_bundle_contains_only_supabase_production_roots(self):
+        # Both roots have the same subject. Check the exact file passed to libpq
+        # independently of any extra roots preloaded by the Python environment.
+        bundle = CA_BUNDLE.read_text(encoding="ascii").strip()
+        certs = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", bundle, re.S)
+        self.assertEqual(len(certs), 2)
+        self.assertEqual("\n".join(certs), bundle)
+        ssl.create_default_context(cafile=str(CA_BUNDLE))
+        fingerprints = {hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert)).hexdigest() for cert in certs}
+        self.assertEqual(fingerprints, {
+            "807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa",  # prod-ca-2021
+            "5f9b77951a7aa1303f9b58eea9bfa89e358cfdc15f9786ff10d4930a722c9ae2",  # prod-ca-2025
+        })
+
     @patch("deploy.psycopg.connect")
-    def test_verified_tls_with_explicit_runner_bundle(self, connect):
-        context = ssl.create_default_context(cafile=str(CA_BUNDLE))
-        self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+    def test_verified_tls_with_supabase_bundle(self, connect):
         connect_pooler("pooler.example", "sample", "raw%+password")
         options = connect.call_args.kwargs
         self.assertEqual(options["sslmode"], "verify-full")
@@ -38,7 +52,8 @@ class PoolerConnection(unittest.TestCase):
     def test_only_fixed_connection_hints_reach_logs(self, connect):
         for detail, hint in [
             ("SSL error: certificate verify failed", "TLS certificate"),
-            ("server certificate does not match host name", "TLS certificate"),
+            ("server certificate does not match host name", "TLS hostname mismatch"),
+            ("certificate has expired", "TLS certificate date error"),
             ("SSL error: unexpected eof", "TLS handshake"),
             ("password authentication failed", "Authentication failed"),
             ("FATAL: Tenant or user not found", "Pooler account unknown"),
