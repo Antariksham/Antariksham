@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   createAdminArticle,
@@ -25,6 +26,7 @@ export async function POST(request: NextRequest) {
 
     const result  = await createAdminArticle(payload)
     if (!result) return NextResponse.json({ error: 'Failed to create article' }, { status: 500 })
+    revalidateTag('mission-stories')
     return NextResponse.json({ id: result.id }, { status: 201 })
   } catch (err) {
     if (err instanceof SlugConflictError) return NextResponse.json({ error: err.message }, { status: 409 })
@@ -58,6 +60,7 @@ export async function PATCH(request: NextRequest) {
     const ok = await updateAdminArticle(id, payload, existing.publishedAt)
 
     if (!ok) return NextResponse.json({ error: 'Failed to update article' }, { status: 500 })
+    revalidateTag('mission-stories')
     return NextResponse.json({ success: true })
   } catch (err) {
     if (err instanceof SlugConflictError) return NextResponse.json({ error: err.message }, { status: 409 })
@@ -78,6 +81,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const ok = await deleteAdminArticle(id)
     if (!ok) return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
+    revalidateTag('mission-stories')
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error(err)

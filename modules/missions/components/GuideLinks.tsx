@@ -12,14 +12,14 @@ export function GuideLinks({ links, feed, home }: { links: GuideLink[]; feed?: b
   return <aside className={css.links} aria-label={heading}>
     <header>
       <h2>{heading}</h2>
-      {feed && <a className={css.feed} href={GUIDE_FEED_PATH} type={GUIDE_FEED_TYPE}>
+      {feed && <a className={css.feed} data-mission-action="feed" href={GUIDE_FEED_PATH} type={GUIDE_FEED_TYPE}>
         <Rss size={16} aria-hidden /> Guide RSS feed
       </a>}
     </header>
     <div>
       {links.map(({ path, title, kind, featured }) => {
         const Icon = icons[kind]
-        return <a href={path} key={path}>
+        return <a data-mission-action="guide" href={path} key={path}>
           <Icon size={19} aria-hidden /><span>{featured && !home && <small className={css.featured}>Featured</small>}{title}</span><ArrowUpRight size={16} aria-hidden />
         </a>
       })}

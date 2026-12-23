@@ -23,7 +23,9 @@ export interface ExplorerCard extends MissionCard {
   reviewedOn: string
   objective: string
   outcome: string
-  specs: MissionSpecifications
+  specs: Pick<MissionSpecifications,
+    'spacecraftName' | 'launchVehicle' | 'dimensions' | 'propulsion' | 'launchMass' | 'payloadMass' |
+    'instruments' | 'powerSource' | 'missionDuration' | 'budget' | 'program'>
 }
 
 export type Option = { value: string; label: string; count: number; color?: string }

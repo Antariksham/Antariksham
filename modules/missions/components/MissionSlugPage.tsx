@@ -1,3 +1,4 @@
+import { MissionAnalytics } from '@/modules/missions/analytics/MissionAnalytics'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Columns2, FileText, Navigation, PlayCircle, ShieldCheck } from 'lucide-react'
@@ -42,7 +43,7 @@ function Facts({ rows }: { rows: Fact[] }) {
 
 function Reference({ href, children }: { href?: string | null; children: ReactNode }) {
   const url = externalUrl(href)
-  return url ? <a className={css.reference} href={url} target="_blank" rel="noopener noreferrer">
+  return url ? <a data-mission-action="reference" className={css.reference} href={url} target="_blank" rel="noopener noreferrer">
     {children}<ArrowUpRight size={15} aria-hidden />
   </a> : null
 }
@@ -97,7 +98,7 @@ function Timeline({ events }: { events: MissionTimeline[] }) {
 function Related({ mission, cards, lang }: { mission: Mission; cards: MissionCard[]; lang: LanguageCode }) {
   return <div className={'grid-3 ' + css.related}>
     {cards.map(card => <article key={card.id} className="card">
-      <a href={sectionHref('missions', card.slug, lang)}>
+      <a data-mission-action="profile" href={sectionHref('missions', card.slug, lang)}>
         <div className={css.thumb}><MissionImage mission={card} /></div>
         <small>{[card.agency?.shortName, statusMeta(card.status).label].filter(Boolean).join(' · ')}</small>
         <h3>{card.name} <ArrowUpRight size={17} /></h3>
@@ -274,6 +275,7 @@ export function MissionSlugPage({ mission: m, related, articles = [], guides = [
 
   return (
     <article className={'container ' + css.page} lang={lang} style={hi ? { fontFamily: HI_SANS } : undefined}>
+      <MissionAnalytics path={sectionHref('missions', m.slug, m.language)} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <div className={css.top}>
         <Link href="/missions#explorer"><ArrowLeft size={16} /> Mission explorer</Link>
@@ -284,7 +286,7 @@ export function MissionSlugPage({ mission: m, related, articles = [], guides = [
       </div>
       <header className={css.hero}>
         <div className={css.visual}>
-          <MissionImage hero alt={media.hero.alt || m.name} mission={{ missionType: m.missionType, featuredImage: m.featuredImage }} />
+          <MissionImage hero sizes="(max-width: 660px) 100vw, (max-width: 1200px) 69vw, 800px" alt={media.hero.alt || m.name} mission={{ missionType: m.missionType, featuredImage: m.featuredImage }} />
         </div>
         <div className={css.heroText}>
           <div className={css.eyebrow}>

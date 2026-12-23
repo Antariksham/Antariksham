@@ -40,8 +40,9 @@ The two link to one another when matching missions exist.
 ## Guide publishing and first release
 
 1. Merge and deploy through the existing [database workflow](database-deploy.md).
-   The single new change creates `public.mission_guides`. The runner enables
-   row-level security and revokes access from PUBLIC, anon and authenticated.
+   Two changes create `public.mission_guides` and `public.mission_events`.
+   On both tables the runner enables row-level security and revokes access
+   from PUBLIC, anon and authenticated.
    Verify the deployment job and the server's service-role access. The site
    needs `SUPABASE_SERVICE_ROLE_KEY` on the server for published guide reads
    and admin operations. Never expose that key in a browser.
@@ -128,6 +129,80 @@ and sitemap. Website updates do not guarantee immediate search engine updates.
 - FAQs are visible native disclosure elements. Their text also supplies the
   structured data. Search engines decide how to display results.
 
+## Measuring acquisition
+
+Open **Analytics → Missions** at `/admin/analytics`. Choose 24 hours,
+7 days, 30 days, 12 months or a custom range. Calendar dates include the
+last selected day in UTC. The article report stays separate.
+
+- An external arrival is one recorded page view attributed to search,
+  social, email, RSS or a referring site. The browser classifies the
+  referring host locally. A recognized `utm_medium` of `organic`, `social`,
+  `email` or `rss` supplies the channel for tagged inbound links.
+  Direct or unknown traffic includes visits with a missing referrer.
+  On-site navigation is reported separately. Views can include repeat
+  visits. The numbers do not identify first-time visitors.
+- Start with pages that bring in readers from search. Compare their mission
+  link clicks with other guides to see which ones encourage further reading.
+  Each click counts independently. An RSS click does not prove subscription,
+  and a sharing action does not prove someone published a post.
+- The report ranks 12 pages by external arrivals, then views. It pages through
+  the newest 20,000 events in the period, with a warning when the period is
+  truncated. Select a shorter period in that case. Search Console remains
+  the source for impressions, ranking, queries and search click-through rate.
+- Collection starts after a mission page becomes visible. The browser omits
+  cookies and the referrer header on the event request. The server accepts
+  only recognized actions, channels and public paths. Filters and interactive
+  comparisons use `/missions`. The private table stores one random ID per
+  event, a server timestamp, path, action and channel. No visitor ID, session
+  ID, IP address, search text, campaign value or raw referrer is stored there.
+- Collection skips development and Vercel previews. Set
+  `MISSION_ANALYTICS_DISABLED=1` in other staging environments or to pause
+  recording while retaining historical reports. A production-mode local
+  server with a live service key can write real events. Use disposable
+  credentials for tests. Do Not Track, Global Privacy Control, missing
+  JavaScript, blocked requests and known crawlers can reduce measured views.
+  Client events can be simulated, so check unusual spikes against independent
+  reports. The reporting cap does not delete rows. Monitor storage as traffic
+  grows and review data retention before expanding collection.
+- If the report says storage is unavailable, check the database deployment
+  and service-role connection. A missing table leaves public pages usable.
+  Browser roles have no direct table access.
+
+## Performance checks
+
+The catalogue, successful mission lookups, translated related names and
+related stories use a 120-second revalidation interval. Mission, translation
+and agency writes invalidate the mission cache. Article edits invalidate
+the related stories. The profile recomputes review state and schedules on
+each request. The directory limits spacecraft fields to the comparison
+table. Sharing tools load when the dialog opens.
+
+For a repeatable local check, run a production build with the same public
+database settings before and after a change. Warm each URL once, then
+time five complete HTTP responses and compare their medians. Also check
+the uncompressed catalogue response, first-load scripts and layout shifts
+on mobile. Check real user performance after deployment because local
+timings exclude real network and device conditions.
+
+### Part 8 local measurements
+
+Both builds used anonymous read access to the same six public records without
+a service key. The five warm requests followed one initial request to each
+route on the local Next.js production server.
+
+| Measurement | Part 7 | Part 8 |
+| --- | ---: | ---: |
+| Median warm directory response | 54 ms | 50 ms |
+| Median warm Chandrayaan-4 response | 1,194 ms | 52 ms |
+| First Chandrayaan-4 response, one sample | 1,312 ms | 1,371 ms |
+| Explorer JSON before compression | 8,415 bytes | 7,263 bytes |
+| Explorer JSON with gzip | 2,320 bytes | 2,219 bytes |
+
+The profile benefits from repeat requests while the cache is populated.
+The initial profile request still waits for database reads. Measure field
+performance with images, guides and analytics enabled after deployment.
+
 ## Release checks
 
 1. Run the test suite and production build. Verify the guides linked from
@@ -137,7 +212,13 @@ and sitemap. Website updates do not guarantee immediate search engine updates.
 3. Check the feed XML and test a guide publish and withdrawal in a disposable
    environment. Scan a downloaded image, check the device sharing fallback
    and use Escape inside a comparison to verify focus returns to the trigger.
-4. After the owner merges and deploys, inspect representative guide URLs in
+4. In an isolated production build, open a tagged guide, follow a profile
+   link and open the sharing menu. Under **Analytics → Missions**, check for
+   one external arrival, one on-site profile view, one guide-to-profile click
+   and one share menu open. Verify that changing filters adds no extra views,
+   opt-outs send nothing, non-admins cannot load the report and article totals
+   stay unchanged.
+5. After the owner merges and deploys, inspect representative guide URLs in
    Search Console and check the sitemap for crawl errors. Compare subsequent
    28-day periods for impressions, clicks, click-through rate and the queries
    leading to each guide. Review the evidence before adding more pages.

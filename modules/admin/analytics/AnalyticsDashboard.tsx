@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Eye, Users, UserCheck, Clock, ArrowDownWideNarrow, CheckCircle2,
-  LogOut, Share2, Bookmark, TrendingUp, Award, Loader2, BarChart3,
+  LogOut, Share2, Bookmark, TrendingUp, Award, Loader2, BarChart3, Globe, Search, MousePointerClick,
 } from 'lucide-react'
 import { LineChart, BarList } from './AnalyticsCharts'
 import type { AnalyticsData, RangeKey } from './getAnalytics'
@@ -25,6 +25,8 @@ const RANGES: { key: RangeKey; label: string }[] = [
 ]
 
 export function AnalyticsDashboard({ initial }: { initial: AnalyticsData }) {
+  const [section, setSection] = useState<'Articles' | 'Missions'>('Articles')
+  const [failed, setFailed] = useState(false)
   const [data, setData] = useState<AnalyticsData>(initial)
   const [range, setRange] = useState<RangeKey>(initial.range.key)
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: '', to: '' })
@@ -36,12 +38,13 @@ export function AnalyticsDashboard({ initial }: { initial: AnalyticsData }) {
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setLoading(true)
+    setFailed(false)
     const qs = new URLSearchParams({ range: key })
     if (key === 'custom' && from && to) { qs.set('from', from); qs.set('to', to) }
     fetch(`/api/admin/analytics?${qs.toString()}`, { signal: ctrl.signal })
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: AnalyticsData) => setData(d))
-      .catch(err => { if (err?.name !== 'AbortError') console.error(err) })
+      .then((d: AnalyticsData) => { if (!ctrl.signal.aborted) setData(d) })
+      .catch(() => { if (!ctrl.signal.aborted) setFailed(true) })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false) })
   }, [])
 
@@ -68,7 +71,7 @@ export function AnalyticsDashboard({ initial }: { initial: AnalyticsData }) {
         <div>
           <span className="an-dash__eyebrow">Insights</span>
           <h1 className="an-dash__title">Analytics</h1>
-          <p className="an-dash__sub">Audience &amp; engagement across your published stories</p>
+          <p className="an-dash__sub">Traffic sources and reader activity across articles and missions</p>
         </div>
         <div className="an-range" role="group" aria-label="Time range">
           {RANGES.map(r => (
@@ -86,8 +89,13 @@ export function AnalyticsDashboard({ initial }: { initial: AnalyticsData }) {
         </div>
       </div>
 
-      {/* Custom range */}
       <div className="an-custom">
+        <div className="an-range" role="group" aria-label="Content type">
+          {(['Articles', 'Missions'] as const).map(name => (
+            <button type="button" key={name} aria-pressed={name === section} onClick={() => setSection(name)}
+              className={name === section ? 'an-range__btn is-active' : 'an-range__btn'}>{name}</button>
+          ))}
+        </div>
         <label className="an-custom__field">
           <span>From</span>
           <input type="date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} />
@@ -101,7 +109,11 @@ export function AnalyticsDashboard({ initial }: { initial: AnalyticsData }) {
         </button>
       </div>
 
-      {!data.available ? (
+      {failed ? (
+        <p role="alert">Could not load this date range. Select another range or refresh to retry.</p>
+      ) : section === 'Missions' ? (
+        <MissionPanel report={data.missions} disabled={data.missionCollectionDisabled} />
+      ) : !data.available ? (
         <div className="an-empty-state">
           <BarChart3 size={26} aria-hidden />
           <h2>No analytics yet</h2>
@@ -214,6 +226,57 @@ export function AnalyticsDashboard({ initial }: { initial: AnalyticsData }) {
       )}
     </div>
   )
+}
+
+function MissionPanel({ report, disabled }: { report: AnalyticsData['missions']; disabled: boolean }) {
+  if (!report) return <div className="an-empty-state">
+    <BarChart3 size={26} aria-hidden />
+    <h2>Mission reporting unavailable</h2>
+    <p>Check the mission_events migration and the server connection to Supabase.</p>
+  </div>
+  return <>
+    {disabled && <p role="status">Mission event collection is paused. Earlier reports are still available.</p>}
+    {!report.total ? (
+      <div className="an-empty-state">
+        <BarChart3 size={26} aria-hidden />
+        <h2>No mission activity in this range</h2>
+        <p>Views and link clicks will appear here when readers visit the explorer, guides and mission profiles.</p>
+      </div>
+    ) : <>
+      {report.truncated && <p role="status">Showing the most recent {report.total.toLocaleString()} events. Select a shorter range for complete counts.</p>}
+      <div className="an-kpis an-mission-kpis">
+        <Kpi icon={<Eye size={14} />} label="Page views" value={report.views.toLocaleString()} tone="accent" />
+        <Kpi icon={<Globe size={14} />} label="External arrivals" value={report.external.toLocaleString()} tone="green" />
+        <Kpi icon={<Search size={14} />} label="From search" value={report.search.toLocaleString()} tone="gold" />
+        <Kpi icon={<MousePointerClick size={14} />} label="Guide to mission clicks" value={report.guideClicks.toLocaleString()} tone="accent" />
+      </div>
+      <section className="an-card">
+        <h2 className="an-card__title">Top pages by external arrivals</h2>
+        <p className="an-mission-note">External arrivals include search, social, email, RSS and other referrals. Direct and on-site views are excluded. A person can generate multiple views.</p>
+        <div className="an-mission-scroll" role="region" tabIndex={0} aria-label="Mission page performance">
+          <table className="an-mission-pages">
+            <thead><tr><th scope="col">Page</th><th scope="col">External</th><th scope="col">Search</th><th scope="col">All views</th><th scope="col">Mission link clicks</th></tr></thead>
+            <tbody>{report.pages.map(row => <tr key={row.path}>
+              <th scope="row">{row.path}</th>
+              <td>{row.external.toLocaleString()}</td><td>{row.search.toLocaleString()}</td>
+              <td>{row.views.toLocaleString()}</td><td>{row.clicks.toLocaleString()}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+      <div className="an-grid2 an-mission-charts">
+        <section className="an-card">
+          <h2 className="an-card__title">Views by traffic source</h2>
+          <BarList slices={report.channels} />
+        </section>
+        <section className="an-card">
+          <h2 className="an-card__title">Reader actions</h2>
+          <BarList slices={report.interactions} unit="actions" />
+          <p className="an-mission-note">Sharing activity shows intent. Publication on another platform cannot be confirmed.</p>
+        </section>
+      </div>
+    </>}
+  </>
 }
 
 // ── Sub-components ─────────────────────────────────────────────

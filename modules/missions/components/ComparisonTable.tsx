@@ -33,7 +33,7 @@ export function ComparisonTable({ selected }: { selected: ExplorerCard[] }) {
     <div className={css.tableWrap} role="region" aria-label="Mission comparison table" tabIndex={0}>
       <table>
         <thead><tr><th scope="col">Mission</th>{selected.map(m => (
-          <th key={m.id} scope="col"><a href={`/mission/${m.slug}`}>{m.name} <ArrowUpRight size={15}/></a></th>
+          <th key={m.id} scope="col"><a data-mission-action="profile" href={`/mission/${m.slug}`}>{m.name} <ArrowUpRight size={15}/></a></th>
         ))}</tr></thead>
         <tbody>
           {fields.map(([label, get]) => selected.some(get) && (

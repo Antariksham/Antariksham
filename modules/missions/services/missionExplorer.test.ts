@@ -85,9 +85,11 @@ test('links round-trip Unicode, reject unsupported modes, and cap distinct compa
 
 test('only comparison and display fields leave the search index', () => {
   const mission = indexMission(row('sample', {
+    specifications: { manufacturer: 'Example Lab', missionFamily: 'Pathfinder', launchMass: '420 kg' },
     identity: { alias: 'Finder', summary: 'Brief' }, timeline: [{ notes: 'internal note' }], description: 'Long copy',
   }))
   const result = explore([mission], { ...DEFAULT_QUERY, q: 'finder' }, [])
   assert.equal(result.missions[0].description, 'Brief')
-  assert.doesNotMatch(JSON.stringify(result), /internal note|Long copy|Finder/)
+  assert.equal(result.missions[0].specs.launchMass, '420 kg')
+  assert.doesNotMatch(JSON.stringify(result), /internal note|Long copy|Finder|Example Lab|Pathfinder|instrumentNotes/)
 })

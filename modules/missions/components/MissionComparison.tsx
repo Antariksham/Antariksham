@@ -1,5 +1,6 @@
 'use client'
 
+import { recordAction } from '../analytics/MissionBeacon'
 import { useEffect, useRef } from 'react'
 import { Check, Columns2, Plus, X } from 'lucide-react'
 import { ComparisonTable } from './ComparisonTable'
@@ -36,9 +37,11 @@ export function MissionComparison({ selected, open, setOpen, toggle, clear }: {
     const node = dialog.current
     if (!node || !open) return
     node.showModal()
+    const timer = setTimeout(() => recordAction('compare'), 0)
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      clearTimeout(timer)
       node.close()
       document.body.style.overflow = overflow
     }

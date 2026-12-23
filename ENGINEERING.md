@@ -42,6 +42,19 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The Missions view in `/admin/analytics` shows external arrivals, search
+views, guide-to-profile clicks, page rankings and sharing actions. The
+server validates events against the public catalogue before writing to
+the private `mission_events` table. Article totals remain separate.
+See [measurement and rollout](docs/MISSION-DISCOVERY.md#measuring-acquisition)
+for attribution limits, privacy signals and the pause switch.
+
+Mission profiles reuse successful database lookups and related articles
+across requests with a 120-second revalidation interval. Admin saves
+invalidate the affected caches. Time-sensitive review labels are recomputed
+on each profile request. The public explorer sends only comparison fields
+from specifications, and the share dialog loads its options on demand.
+
 Mission profiles, published guides and two-to-four-mission comparisons
 support sharing links and downloading landscape and story PNGs. The
 `/og/mission` renderer accepts only public mission paths, uses local artwork
@@ -2189,8 +2202,9 @@ the equity is real and dropping it is a permanent loss.
 
 ## 10. Remaining work / roadmap
 
-Verify the guarded database deployment, then use **Import and publish** in
-the guide library for the original eight pages. See the
+Verify deployment of both `mission_guides` and `mission_events`, then use
+**Import and publish** in the guide library for the original eight pages.
+See the
 [release instructions](docs/MISSION-DISCOVERY.md#guide-publishing-and-first-release).
 
 After the first guide import, verify the RSS feed, feature the desired guides

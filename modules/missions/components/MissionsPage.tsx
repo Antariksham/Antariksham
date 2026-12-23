@@ -162,8 +162,8 @@ export function MissionsPage({ query: seed, initial, featured, overview, guides 
                   {timeline && missions[i - 1]?.year !== mission.year && <h3>{mission.year || 'Date unknown'}</h3>}
                   <div className={grid ? styles.tile : styles.row}>
                     {grid ? <MissionGridCard mission={mission} /> : (
-                      <a href={`/mission/${mission.slug}`}>
-                        <div className={styles.thumb}><MissionImage mission={mission} /></div>
+                      <a data-mission-action="profile" href={`/mission/${mission.slug}`}>
+                        <div className={styles.thumb}><MissionImage sizes="(max-width: 820px) 72px, 110px" mission={mission} /></div>
                         <div className={styles.name}>
                           <strong>{mission.name}</strong>
                           <span>{[mission.agency?.shortName, typeLabel(mission.missionType), mission.destination].filter(Boolean).join(' · ')}</span>

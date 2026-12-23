@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const data = await getAnalytics(range, from, to)
-    return NextResponse.json(data)
+    return NextResponse.json(data, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (err) {
     console.error('GET /api/admin/analytics:', err)
     return NextResponse.json({ error: 'Server error' }, { status: 500 })

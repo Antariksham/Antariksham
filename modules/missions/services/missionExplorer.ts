@@ -53,9 +53,13 @@ export function indexMission(row: CatalogueRow) {
   const launch = normalizeLaunch(row.launch)
   const specs = normalizeSpecifications(row.specifications)
   specs.launchVehicle ||= launch.rocket
+  // Keep the search index and detail-only fields off the wire.
+  const { spacecraftName, launchVehicle, dimensions, propulsion, launchMass, payloadMass,
+    instruments, powerSource, missionDuration, budget, program } = specs
   const card: ExplorerCard = {
-    // Instrument explanations belong on the detail page only.
-    ...base, types: cls.types, destinations: cls.destinations, year, specs: { ...specs, instrumentNotes: {} },
+    ...base, types: cls.types, destinations: cls.destinations, year,
+    specs: { spacecraftName, launchVehicle, dimensions, propulsion, launchMass, payloadMass,
+      instruments, powerSource, missionDuration, budget, program },
     objective: identity.objective, review: reviewState(review), reviewedOn: review.reviewedOn,
     outcome: launch.success,
   }

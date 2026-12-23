@@ -30,7 +30,7 @@ const FALLBACK_ICONS: Partial<Record<MissionCard['missionType'], typeof Satellit
   telescope: Telescope, crewed: Rocket, flyby: SatelliteDish,
 }
 
-export function MissionImage({ mission, hero = false, alt = '' }: { mission: Pick<MissionCard, 'missionType' | 'featuredImage'>; hero?: boolean; alt?: string }) {
+export function MissionImage({ mission, hero = false, alt = '', sizes }: { mission: Pick<MissionCard, 'missionType' | 'featuredImage'>; hero?: boolean; alt?: string; sizes?: string }) {
   const [failed, setFailed] = useState(false)
   const src = mission.featuredImage
   const Icon = FALLBACK_ICONS[mission.missionType] || Satellite
@@ -45,7 +45,7 @@ export function MissionImage({ mission, hero = false, alt = '' }: { mission: Pic
         <Icon size={64} strokeWidth={1.15} />
       </div>
       {src && !failed && <SmartImage src={src} alt={alt} width={hero ? 1440 : 800} height={hero ? 800 : 450}
-        sizes={hero ? '(max-width: 1200px) 100vw, 1152px' : CARD_IMAGE_SIZES} priority={hero} />}
+        sizes={sizes ?? (hero ? '(max-width: 1200px) 100vw, 1152px' : CARD_IMAGE_SIZES)} priority={hero} />}
     </div>
   )
 }
@@ -70,7 +70,7 @@ export function MissionSpotlight({ slides }: { slides: MissionCard[] }) {
               <span>{statusMeta(item.status).label}</span>
             </div>
             {item.description && <p>{item.description}</p>}
-            <a className={`btn ${css.cta}`} href={`/mission/${item.slug}`} aria-label={`Explore mission: ${item.name}`}>
+            <a className={`btn ${css.cta}`} data-mission-action="profile" href={`/mission/${item.slug}`} aria-label={`Explore mission: ${item.name}`}>
               Explore mission <ArrowRight size={17} aria-hidden />
             </a>
           </div>
@@ -99,7 +99,7 @@ export function UpcomingMilestones({ overview }: { overview: MissionOverview | n
         <ol className={css.events}>
           {events.map(event => (
             <li key={event.slug + event.date + event.title}>
-              <a href={`/mission/${event.slug}`}>
+              <a data-mission-action="profile" href={`/mission/${event.slug}`}>
                 <time dateTime={event.date}>{formatDate(event.date)}</time>
                 <strong>{event.title}</strong>
                 <span>{event.mission}</span>
@@ -117,7 +117,7 @@ export function UpcomingMilestones({ overview }: { overview: MissionOverview | n
 export function MissionGridCard({ mission }: { mission: MissionCard }) {
   const status = statusMeta(mission.status)
   return (
-    <a href={`/mission/${mission.slug}`} className={`card ${css.card}`} aria-label={`${mission.name}, ${status.label}`}>
+    <a data-mission-action="profile" href={`/mission/${mission.slug}`} className={`card ${css.card}`} aria-label={`${mission.name}, ${status.label}`}>
       <div className={css.photo}>
         <MissionImage key={mission.featuredImage} mission={mission} />
         <span className={css.badge}><i style={{ background: status.color }} />{status.label}</span>

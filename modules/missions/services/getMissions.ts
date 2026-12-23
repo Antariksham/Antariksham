@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache'
 import { publicReports } from './missionReports'
 import { normalizeCards } from './missionCards'
 import { launchDay, readReview, reviewState, scheduleLabel } from './missionReview'
@@ -94,11 +95,10 @@ export async function getActiveMissions(limit = 4): Promise<MissionCard[] | null
   return normalizeCards([...primary, ...(extra || [])])
 }
 
-// Wrapped in cache() so the page's generateMetadata + body share one read.
-export const getMissionBySlug = cache(async (
-  slug: string,
-  lang: LanguageCode = DEFAULT_LANGUAGE,
-): Promise<Mission | null> => {
+// Only successful public lookups belong in the cross-request cache. A miss
+// must not persist under arbitrary URLs or hide newly published missions.
+class MissingMission extends Error {}
+const missionRecord = unstable_cache(async (slug: string) => {
   let { data, error }: { data: any; error: any } = await supabase
     .from('missions')
     .select(MISSION_FULL_SELECT)
@@ -114,13 +114,28 @@ export const getMissionBySlug = cache(async (
     console.error('Mission lookup failed', error.code)
     throw new Error('Mission temporarily unavailable')
   }
-  if (!data) return null
+  if (!data) throw new MissingMission()
 
   const [translations, collaborators] = await Promise.all([
     fetchMissionTranslations(data.id),
     fetchCollaborators((data as any).details?.classification),
   ])
-  return normalizeFull(data, lang, translations, collaborators)
+  return { data, translations, collaborators }
+}, ['public-mission-v1'], { revalidate: 120, tags: ['mission-catalogue'] })
+
+// Recompute review deadlines, schedules and language fallback for each
+// request. Metadata and the page body still share the same result.
+export const getMissionBySlug = cache(async (
+  slug: string,
+  lang: LanguageCode = DEFAULT_LANGUAGE,
+): Promise<Mission | null> => {
+  try {
+    const { data, translations, collaborators } = await missionRecord(slug)
+    return normalizeFull(data, lang, translations, collaborators)
+  } catch (error) {
+    if (error instanceof MissingMission) return null
+    throw error
+  }
 })
 
 // Resolve the partner / commercial / institution agency ids stored in a

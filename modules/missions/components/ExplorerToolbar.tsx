@@ -1,5 +1,6 @@
 'use client'
 
+import { recordAction } from '../analytics/MissionBeacon'
 import { useEffect, useState } from 'react'
 import { Check, Copy, LayoutGrid, List, ListOrdered, Orbit, Search, SlidersHorizontal, X } from 'lucide-react'
 import { statusMeta } from '../services/missionClassification'
@@ -26,6 +27,7 @@ export function ShareLink({ comparison }: { comparison?: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl())
+      recordAction('copy')
       setState('copied')
     } catch { setState('manual') }
   }

@@ -33,7 +33,7 @@ export function MissionReviewPanel({ mission, hi }: { mission: Mission; hi: bool
           <ol style={{ margin: 0, paddingLeft: 20 }}>
             {review.sources.map(s => (
               <li key={s.url} style={{ marginTop: 10, overflowWrap: 'anywhere' }}>
-                <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--white)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                <a data-mission-action="reference" href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--white)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                   {s.title} <ArrowUpRight size={14} style={{ display: 'inline' }} aria-hidden />
                 </a>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>

@@ -1,3 +1,4 @@
+import { MissionAnalytics } from '@/modules/missions/analytics/MissionAnalytics'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -64,6 +65,7 @@ export default async function MissionGuidePage(props: Props) {
   const cover = cards.find(m => m.featuredImage) || cards[0]
   return (
     <article className={'container ' + css.page}>
+      <MissionAnalytics path={path} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       <div className={css.tools}>
         <Link className={css.back} href="/missions"><ArrowLeft size={16} /> Mission Control</Link>
@@ -71,7 +73,7 @@ export default async function MissionGuidePage(props: Props) {
       </div>
       <header className={css.hero}>
         <div className={css.visual}>
-          <MissionImage hero mission={{ missionType: cover.missionType, featuredImage: cover.featuredImage }} />
+          <MissionImage hero sizes="(max-width: 620px) 100vw, (max-width: 1200px) 64vw, 740px" mission={{ missionType: cover.missionType, featuredImage: cover.featuredImage }} />
         </div>
         <div>
           <small>{guideLabels[kind]}</small>
@@ -89,15 +91,15 @@ export default async function MissionGuidePage(props: Props) {
       <section id="missions" className={css.section}>
         <h2>{kind === 'compare' ? 'Side by side' : kind === 'upcoming' ? 'Launch targets' : 'Missions in this guide'}</h2>
         {kind === 'upcoming' && !page.year && <div className={css.years}>
-          {yearLinks.length ? yearLinks.map(l => <a key={l.path} href={l.path}>{l.title} →</a>)
+          {yearLinks.length ? yearLinks.map(l => <a data-mission-action="guide" key={l.path} href={l.path}>{l.title} →</a>)
             : <p>No upcoming launch years have a current review. These missions are awaiting a schedule check.</p>}
         </div>}
         {kind === 'compare' ? (
           <div className={css.table}><ComparisonTable selected={cards} /></div>
         ) : cards.map(card => (
-          <a key={card.id} className={css.row} href={'/mission/' + card.slug}>
+          <a data-mission-action="profile" key={card.id} className={css.row} href={'/mission/' + card.slug}>
             <div className={css.thumb}>
-              <MissionImage mission={{ featuredImage: card.featuredImage, missionType: card.missionType }} />
+              <MissionImage sizes="(max-width: 620px) 68px, (max-width: 820px) 106px, 156px" mission={{ featuredImage: card.featuredImage, missionType: card.missionType }} />
             </div>
             <div>
               <small>{[card.agency?.shortName, typeLabel(card.missionType)].filter(Boolean).join(' · ')}</small>

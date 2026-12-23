@@ -1,3 +1,6 @@
+import { collectionEnabled } from '@/modules/missions/analytics/collection'
+import { missionReport, type MissionReport } from './missionReport'
+import type { MissionEvent } from '@/modules/missions/analytics/events'
 import { supabaseAdmin } from '@/lib/supabase'
 import {
   aggregateMetrics, timeSeries, breakdown, buildInsights,
@@ -23,7 +26,12 @@ export type RangeKey = 'day' | 'week' | 'month' | 'year' | 'custom'
 const DAY = 86_400_000
 const EVENT_CAP = 20_000
 
-export interface AnalyticsData {
+export interface AnalyticsData extends ArticleAnalytics {
+  missions: MissionReport | null
+  missionCollectionDisabled: boolean
+}
+
+interface ArticleAnalytics {
   available:    boolean
   range:        { from: string; to: string; bucket: Bucket; key: RangeKey }
   totalEvents:  number
@@ -40,6 +48,8 @@ export interface AnalyticsData {
 /** Resolve a range key (or explicit custom dates) to a from/to + a sensible bucket. */
 export function resolveRange(key: RangeKey, from?: string, to?: string, now: number = Date.now()): AnalyticsData['range'] {
   if (key === 'custom' && from && to) {
+    // A date picker supplies calendar days. Include the entire final UTC day.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(to)) to += 'T23:59:59.999Z'
     const span = Math.max(0, Date.parse(to) - Date.parse(from))
     const bucket: Bucket = span <= 2 * DAY ? 'day' : span <= 90 * DAY ? 'day' : span <= 730 * DAY ? 'month' : 'year'
     return { from, to, bucket, key }
@@ -54,7 +64,7 @@ export function resolveRange(key: RangeKey, from?: string, to?: string, now: num
   }
 }
 
-const empty = (range: AnalyticsData['range']): AnalyticsData => ({
+const empty = (range: AnalyticsData['range']): ArticleAnalytics => ({
   available: false,
   range,
   totalEvents: 0,
@@ -89,6 +99,37 @@ function mapRow(r: any): AnalyticsEvent {
 
 export async function getAnalytics(key: RangeKey = 'week', from?: string, to?: string): Promise<AnalyticsData> {
   const range = resolveRange(key, from, to)
+  const [articles, missions] = await Promise.all([
+    getArticleAnalytics(range),
+    getMissionAnalytics(range).catch(() => null),
+  ])
+  return { ...articles, missions, missionCollectionDisabled: !collectionEnabled() }
+}
+
+async function getMissionAnalytics(range: AnalyticsData['range']) {
+  const db = supabaseAdmin()
+  const rows: MissionEvent[] = []
+  // PostgREST may return fewer rows than requested. Use the actual size
+  // and a deterministic order even for events with matching timestamps.
+  let total = 0
+  do {
+    const { data, error, count } = await db.from('mission_events')
+      .select('path,source,action', rows.length === 0 ? { count: 'exact' } : {})
+      .gte('created_at', range.from).lte('created_at', range.to)
+      .order('created_at', { ascending: false }).order('id')
+      .range(rows.length, Math.min(rows.length + 1000, EVENT_CAP) - 1)
+    if (error || !data) return null
+    if (!rows.length) {
+      if (count === null) return null
+      total = count
+    }
+    if (!data.length && rows.length < total) return null
+    rows.push(...data)
+  } while (rows.length < Math.min(total, EVENT_CAP))
+  return missionReport(rows, total > EVENT_CAP)
+}
+
+async function getArticleAnalytics(range: AnalyticsData['range']): Promise<ArticleAnalytics> {
   const db = supabaseAdmin()
 
   const { data, error } = await db

@@ -1,3 +1,4 @@
+import { MissionAnalytics } from '@/modules/missions/analytics/MissionAnalytics'
 import { getMissionCatalogue } from '@/modules/missions/services/getMissionCatalogue'
 import { comparisonSlugs, DEFAULT_QUERY, readQuery } from '@/modules/missions/services/explorerQuery'
 import { optionalMissionGuides } from '@/modules/missions/services/getMissionGuides'
@@ -46,12 +47,15 @@ export default async function MissionsRoute({ searchParams }: Props) {
   const initial = catalogue ? explore(catalogue.entries, query, comparisonSlugs(params)) : null
   const guides = guideLinks(published)
   return (
-    <MissionsPage
-      guides={guides.length ? <GuideLinks links={guides} feed /> : null}
-      query={query}
-      initial={initial}
-      featured={catalogue?.featured ?? []}
-      overview={catalogue?.overview ?? null}
-    />
+    <>
+      {initial && <MissionAnalytics path="/missions" />}
+      <MissionsPage
+        guides={guides.length ? <GuideLinks links={guides} feed /> : null}
+        query={query}
+        initial={initial}
+        featured={catalogue?.featured ?? []}
+        overview={catalogue?.overview ?? null}
+      />
+    </>
   )
 }

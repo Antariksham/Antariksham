@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   getMissionTranslation,
@@ -39,6 +40,7 @@ export async function PUT(request: NextRequest) {
     if (!payload.description) return NextResponse.json({ error: 'Description is required.' }, { status: 400 })
     const ok = await upsertMissionTranslation(p.id, p.lang, payload)
     if (!ok) return NextResponse.json({ error: 'Failed to save translation' }, { status: 500 })
+    revalidateTag('mission-catalogue')
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error(err)
@@ -52,5 +54,6 @@ export async function DELETE(request: NextRequest) {
   if ('error' in p) return NextResponse.json({ error: p.error }, { status: 400 })
   const ok = await deleteMissionTranslation(p.id, p.lang)
   if (!ok) return NextResponse.json({ error: 'Failed to delete translation' }, { status: 500 })
+  revalidateTag('mission-catalogue')
   return NextResponse.json({ success: true })
 }
