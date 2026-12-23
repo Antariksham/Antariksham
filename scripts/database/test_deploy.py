@@ -1,13 +1,58 @@
 """Integration tests against a throwaway local PostgreSQL instance only."""
 import os
+import ssl
 import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 
 import psycopg
 
-from deploy import changes, compile_change, run
+from deploy import CA_BUNDLE, changes, compile_change, connect_pooler, run
+
+
+class PoolerConnection(unittest.TestCase):
+    @patch("deploy.psycopg.connect")
+    def test_verified_tls_with_explicit_runner_bundle(self, connect):
+        context = ssl.create_default_context(cafile=str(CA_BUNDLE))
+        self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+        connect_pooler("pooler.example", "sample", "raw%+password")
+        options = connect.call_args.kwargs
+        self.assertEqual(options["sslmode"], "verify-full")
+        self.assertEqual(options["sslrootcert"], str(CA_BUNDLE))
+        self.assertEqual(options["user"], "postgres.sample")
+        self.assertEqual(options["port"], 5432)
+        self.assertEqual(options["password"], "raw%+password")
+
+    @patch("deploy.psycopg.connect")
+    def test_missing_password_or_trust_store_fails_closed(self, connect):
+        with self.assertRaisesRegex(ValueError, "Missing SUPABASE_DB_PASSWORD"):
+            connect_pooler("pooler.example", "sample", "")
+        with patch("deploy.CA_BUNDLE", Path("/nonexistent/ca.pem")):
+            with self.assertRaisesRegex(ValueError, "CA bundle missing"):
+                connect_pooler("pooler.example", "sample", "dummy")
+        connect.assert_not_called()
+
+    @patch("deploy.psycopg.connect")
+    def test_only_fixed_connection_hints_reach_logs(self, connect):
+        for detail, hint in [
+            ("SSL error: certificate verify failed", "TLS certificate"),
+            ("server certificate does not match host name", "TLS certificate"),
+            ("SSL error: unexpected eof", "TLS handshake"),
+            ("password authentication failed", "Authentication failed"),
+            ("FATAL: Tenant or user not found", "Pooler account unknown"),
+            ("failed to resolve host", "DNS lookup failed"),
+            ("connection timeout expired", "Connection timed out"),
+            ("connection refused", "Network connection failed"),
+            ("unexpected failure", "Connection failed"),
+        ]:
+            with self.subTest(reason=hint):
+                connect.side_effect = psycopg.OperationalError(detail + " PRIVATE-DATA")
+                with self.assertRaisesRegex(ValueError, hint) as caught:
+                    connect_pooler("pooler.example", "sample", "dummy")
+                self.assertNotIn("PRIVATE-DATA", str(caught.exception))
+                self.assertTrue(caught.exception.__suppress_context__)
 
 
 class Policy(unittest.TestCase):

@@ -10,6 +10,9 @@ import psycopg
 
 CATALOG = Path(__file__).with_name("catalog.sql").read_text()
 DIRECTORY = Path("supabase/changes")
+# The Linux psycopg-binary wheel bundles OpenSSL with build-time trust paths.
+# Use the CA bundle installed on the Ubuntu runner for certificate validation.
+CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
 NAME = r"[a-z][a-z0-9_]{0,62}"
 TYPE = r"(?:text|boolean|integer|bigint|uuid|jsonb|date|timestamptz|numeric)"
 FILE = r"([0-9]{14})_[a-z][a-z0-9_]*\.sql"
@@ -126,9 +129,13 @@ def run(db, ref, files, baseline, inspect=False, rehearsal=False, rehearsed=None
             print(f"Current public schema fingerprint: {current}")
             print(f"Recorded migrations: {len(history)}. Pending: {len(files) - len(history)}.")
             if not history and not baseline:
+                print("First inspection only. Verify this schema before setting SUPABASE_BASELINE.")
                 return current
         expected = history[-1][2] if history else baseline
         require(current == expected, "Missing baseline or schema drift. Stop and investigate.")
+        if inspect:
+            print("Inspection passed. The schema matches " +
+                  ("the recorded deployment history." if history else "SUPABASE_BASELINE."))
         pending = files[len(history):]
         if inspect or not pending:
             return current
@@ -159,6 +166,39 @@ def run(db, ref, files, baseline, inspect=False, rehearsal=False, rehearsed=None
         return current
 
 
+def connection_hint(error):
+    # Only fixed messages may reach public logs. libpq errors can contain
+    # usernames, addresses and server-provided text.
+    message = str(error).lower()
+    if "tenant or user not found" in message:
+        return "Pooler account unknown. Check the project reference and Session pooler host together."
+    if error.sqlstate == "28P01" or "password authentication failed" in message:
+        return "Authentication failed. Check the raw database password in SUPABASE_DB_PASSWORD."
+    if "certificate" in message or "root cert" in message:
+        return "TLS certificate validation failed. Check the Session pooler hostname and runner CA bundle."
+    if "ssl error" in message or "tls handshake" in message:
+        return "TLS handshake failed. Check the pooler and the runner's TLS configuration."
+    if "could not translate host" in message or "resolve host" in message or "name resolution" in message:
+        return "DNS lookup failed. Check SUPABASE_POOLER_HOST and runner DNS."
+    if "timeout" in message or "timed out" in message:
+        return "Connection timed out. Check pooler availability and runner access to port 5432."
+    if "connection refused" in message or "network is unreachable" in message:
+        return "Network connection failed. Check pooler availability and runner access to port 5432."
+    return "Connection failed. Check Supabase pooler and Postgres logs at the time of this run."
+
+
+def connect_pooler(host, ref, password):
+    require(password, "Missing SUPABASE_DB_PASSWORD in supabase-production")
+    require(CA_BUNDLE.is_file(), "Ubuntu CA bundle missing. Check the runner's ca-certificates package.")
+    try:
+        return psycopg.connect(host=host, port=5432, user=f"postgres.{ref}", dbname="postgres",
+                               password=password, connect_timeout=10,
+                               sslmode="verify-full", sslrootcert=str(CA_BUNDLE),
+                               autocommit=True, prepare_threshold=None)
+    except psycopg.Error as error:
+        raise ValueError(connection_hint(error)) from None
+
+
 def main(mode):
     files = changes()
     if mode == "check":
@@ -170,10 +210,7 @@ def main(mode):
     require(re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host), "Invalid session pooler host")
     require(re.fullmatch(r"[a-z0-9]{20}", ref), "Invalid project ref")
     baseline = os.getenv("SUPABASE_BASELINE", "")
-    with psycopg.connect(host=host, port=5432, user=f"postgres.{ref}", dbname="postgres",
-                         password=os.environ["SUPABASE_DB_PASSWORD"], connect_timeout=10,
-                         sslmode="verify-full", sslrootcert="system",
-                         autocommit=True, prepare_threshold=None) as db:
+    with connect_pooler(host, ref, os.environ["SUPABASE_DB_PASSWORD"]) as db:
         if mode == "inspect":
             run(db, ref, files, baseline, inspect=True)
         else:

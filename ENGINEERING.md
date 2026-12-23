@@ -42,6 +42,11 @@ because that file is a frozen archive (§8).
 
 ## 2. Current status (what's DONE)
 
+The Supabase runner uses Ubuntu's CA bundle explicitly and verifies the
+pooler hostname. Connection failures report a fixed diagnostic category.
+Inspection distinguishes a first-time fingerprint from a successful match.
+See [database recovery](docs/database-deploy.md#when-inspect-cannot-connect).
+
 The Missions view in `/admin/analytics` shows external arrivals, search
 views, guide-to-profile clicks, page rankings and sharing actions. The
 server validates events against the public catalogue before writing to
@@ -2202,7 +2207,9 @@ the equity is real and dropping it is a permanent loss.
 
 ## 10. Remaining work / roadmap
 
-Verify deployment of both `mission_guides` and `mission_events`, then use
+After merging the runner fix, start a fresh **inspect** on `main`. Verify the
+baseline and pending files before a manual **deploy**. Confirm zero pending
+files and deployment of both `mission_guides` and `mission_events`, then use
 **Import and publish** in the guide library for the original eight pages.
 See the
 [release instructions](docs/MISSION-DISCOVERY.md#guide-publishing-and-first-release).

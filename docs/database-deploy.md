@@ -74,6 +74,33 @@ app releases so code still runs if the migration is delayed or blocked.
 
 ## Checks and recovery
 
+### When inspect cannot connect
+
+The Ubuntu runner passes `/etc/ssl/certs/ca-certificates.crt` to libpq with
+`sslmode=verify-full`. The OpenSSL library bundled with the pinned Linux wheel
+can otherwise look for certificates in a build directory. Keep certificate
+and hostname verification enabled.
+
+Connection errors use fixed messages to keep server details and credentials
+out of public logs. Check the reported category before retrying.
+
+| Message | What to verify |
+| --- | --- |
+| Pooler account unknown | Copy the host and project reference from the same Supabase **Connect → Session pooler** entry. Use only the hostname, without a scheme or port. |
+| Authentication failed | Check the raw database password in the `supabase-production` environment secret. |
+| DNS, network or timeout | Check the hostname, project availability and the runner's permitted access to port 5432. |
+| CA bundle or TLS | Check the runner's CA package, hostname and certificate chain. |
+| Other connection failure | Check private Supabase pooler and Postgres logs at the job's UTC timestamp. |
+
+An inspection that fails to connect has not checked the baseline. Leave an
+existing baseline intact. After a runner fix, start a **new** workflow on the
+latest `main` with **inspect**. Re-running an older job uses its original code.
+Merging a script-only fix does not retry pending database changes. Confirm
+the inspection passed, review the pending count, then run **deploy** manually
+on `main`. Inspect again to confirm zero pending files.
+
+### Migration safeguards
+
 - PRs verify append-only history, compile a restricted grammar into fresh DDL
   and test on disposable PostgreSQL 17. Stand-ins for pre-Git tables are empty.
   This job cannot verify the actual Supabase schema or application behavior.
